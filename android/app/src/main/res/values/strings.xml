@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Moggle</string>
+    <string name="title_activity_main">Moggle</string>
+    <string name="package_name">com.moggle.app</string>
+    <string name="custom_url_scheme">com.moggle.app</string>
+</resources>
