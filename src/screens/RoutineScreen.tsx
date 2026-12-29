@@ -1,103 +1,86 @@
 import { useEffect, useState } from 'react';
-import { getScans } from '../services/storage';
-import { buildCoachPlan } from '../engine/coachRules';
-import type { ScanResult } from '../scan';
-import type { FaceMetrics } from '../engine/types';
+import { computeStreak, dateKey, getDayRecord, getLast7Days, getPlan, setHabitDone, type DayRecord, type RoutinePlan } from '../services/routine';
+import { isMinor, type UserProfile } from '../services/profile';
 
-export default function RoutineScreen() {
-  const [scans, setScans] = useState<ScanResult[]>([]);
-  const [done, setDone] = useState<Record<string, boolean>>({});
+const GROUPS = ['Morning', 'Evening', 'Grooming & Hair Framing', 'Weekly Check-In'] as const;
+
+export default function RoutineScreen({ profile }: { profile: UserProfile }) {
+  const [plan, setPlan] = useState<RoutinePlan | null>(null);
+  const [today, setToday] = useState<DayRecord>({ date: dateKey(), done: {} });
+  const [week, setWeek] = useState<DayRecord[]>([]);
+  const [streak, setStreak] = useState(0);
 
   useEffect(() => {
-    getScans()
-      .then((s) => setScans(s))
-      .catch(() => setScans([]));
+    Promise.all([getPlan(), getDayRecord(dateKey()), getLast7Days(), computeStreak()])
+      .then(([p, t, w, s]) => { setPlan(p); setToday(t); setWeek(w); setStreak(s); })
+      .catch(() => {});
   }, []);
 
-  const latest = scans.length > 0 ? scans[scans.length - 1] : null;
-  const plan = latest ? buildCoachPlan(latest.metrics) : null;
+  const toggle = async (id: string) => {
+    const next = await setHabitDone(dateKey(), id, !today.done[id]);
+    setToday(next);
+    setWeek(await getLast7Days());
+    setStreak(await computeStreak());
+  };
 
   return (
-    <div className="space-y-6 pt-4">
-      <h1 className="text-2xl font-bold">Routine &amp; Progress</h1>
+    <div className="space-y-5 pt-2 pb-28">
+      <h1 className="text-2xl font-extrabold text-navy">Routine</h1>
+
+      <div className="hero-gradient flex items-center justify-between rounded-2xl p-5 text-white shadow-hero">
+        <div>
+          <p className="text-xs font-semibold text-purpleTint">Current streak</p>
+          <p className="text-4xl font-extrabold">{streak} <span className="text-base font-medium">days</span></p>
+        </div>
+        <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold">Consistency over intensity</span>
+      </div>
+
+      {/* 7-day completion calendar */}
+      <section className="card p-5">
+        <h2 className="mb-3 text-base font-bold text-navy">7-day completion</h2>
+        <div className="grid grid-cols-7 gap-2">
+          {week.map((d) => {
+            const count = Object.values(d.done).filter(Boolean).length;
+            return (
+              <div key={d.date} className="flex flex-col items-center gap-1 rounded-xl bg-soft p-2">
+                <span className="text-[10px] font-semibold text-slateDark/60">{new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${count > 0 ? 'bg-purpleBright text-white' : 'bg-line text-slateDark/40'}`}>
+                  {count > 0 ? '✓' : '·'}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {plan ? (
-        <>
-          <div className="rounded-2xl border border-white/10 bg-panel p-4">
-            <h2 className="mb-3 font-semibold">Action plan (4-week)</h2>
-            <ol className="space-y-2 text-sm">
-              {plan.tasks.map((t) => (
-                <li key={t.week}>
-                  <span className="font-semibold">Week {t.week}:</span> {t.title} — {t.detail}
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-panel p-4">
-            <h2 className="mb-3 font-semibold">Daily habits (streak: {scans.length})</h2>
-            <ul className="space-y-2 text-sm">
-              {plan.habits.map((h) => (
-                <li key={h.id}>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={done[h.id] ?? false}
-                      onChange={() => setDone((d) => ({ ...d, [h.id]: !d[h.id] }))}
-                    />
-                    {h.label}
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </>
+        <section className="space-y-4">
+          <h2 className="text-base font-bold text-navy">
+            Your 4-week profile-aware plan{isMinor(profile) ? ' (gentle wellness edition)' : ''}
+          </h2>
+          {GROUPS.map((group) => {
+            const items = plan.items.filter((i) => i.group === group);
+            if (items.length === 0) return null;
+            return (
+              <div key={group} className="card p-5">
+                <h3 className="mb-3 text-sm font-bold text-purple">{group}</h3>
+                <ul className="space-y-2">
+                  {items.map((item) => (
+                    <li key={item.id}>
+                      <label className="flex items-start gap-3 rounded-xl bg-soft p-3 text-xs text-slateDark">
+                        <input type="checkbox" checked={!!today.done[item.id]} onChange={() => toggle(item.id)} className="mt-0.5 accent-purpleBright" />
+                        <span>{item.label}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </section>
       ) : (
-        <p className="text-sm text-slate-400">No scans yet. Take a scan to build your routine.</p>
+        <div className="card p-6 text-sm text-slateDark/70">Take a scan to generate your personal 4-week routine.</div>
       )}
-
-      <div className="rounded-2xl border border-white/10 bg-panel p-4">
-        <h2 className="mb-3 font-semibold">Progress comparison</h2>
-        {scans.length < 2 ? (
-          <p className="text-sm text-slate-400">Take at least two scans to compare.</p>
-        ) : (
-          <Comparison scans={scans} />
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Comparison({ scans }: { scans: ScanResult[] }) {
-  const [i, setI] = useState(0);
-  const [j, setJ] = useState(1);
-  const a = scans[i];
-  const b = scans[j] ?? scans[0];
-  const fmt = (m: FaceMetrics) => (m.overall !== null ? m.overall.toFixed(1) : '—');
-  return (
-    <div className="space-y-3 text-sm">
-      <label>
-        Scan A:{' '}
-        <select value={i} onChange={(e) => setI(Number(e.target.value))} className="rounded bg-panel">
-          {scans.map((s, idx) => (
-            <option key={s.id} value={idx}>{new Date(s.createdAt).toLocaleString()}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Scan B:{' '}
-        <select value={j} onChange={(e) => setJ(Number(e.target.value))} className="rounded bg-panel">
-          {scans.map((s, idx) => (
-            <option key={s.id} value={idx}>{new Date(s.createdAt).toLocaleString()}</option>
-          ))}
-        </select>
-      </label>
-      <div className="flex justify-between">
-        <span>Overall A: {fmt(a.metrics)}</span>
-        <span>Overall B: {fmt(b.metrics)}</span>
-      </div>
-      <input type="range" min={0} max={scans.length - 1} value={i} onChange={(e) => setI(Number(e.target.value))} />
-      <input type="range" min={0} max={scans.length - 1} value={j} onChange={(e) => setJ(Number(e.target.value))} />
     </div>
   );
 }

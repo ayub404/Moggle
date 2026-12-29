@@ -1,30 +1,71 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AuthScreen from './screens/AuthScreen';
+import OnboardingScreen from './screens/OnboardingScreen';
 import HomeScreen from './screens/HomeScreen';
 import CaptureScreen from './screens/CaptureScreen';
 import ResultsView from './screens/ResultsView';
 import BreakdownScreen from './screens/BreakdownScreen';
 import RoutineScreen from './screens/RoutineScreen';
+import ProgressScreen from './screens/ProgressScreen';
+import ProfileScreen from './screens/ProfileScreen';
+import BottomNav from './components/BottomNav';
 import { getCurrentUser, logout, type AuthUser } from './services/auth';
+import { getProfile, type UserProfile } from './services/profile';
+import { backend } from './services/backend';
+import { computeStreak, dateKey, getDayRecord, getPlan, setHabitDone, type DayRecord, type RoutinePlan } from './services/routine';
+import { checkForUpdate, type VersionInfo } from './services/version';
 import type { ScanResult } from './scan';
 
-export type Screen = 'home' | 'capture' | 'rating' | 'breakdown' | 'routine';
+export type Screen = 'home' | 'capture' | 'rating' | 'breakdown' | 'routine' | 'progress' | 'profile';
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(() => getCurrentUser());
+  const [profile, setProfile] = useState<UserProfile>(() => getProfile());
   const [screen, setScreen] = useState<Screen>('home');
   const [scan, setScan] = useState<ScanResult | null>(null);
+  const [latestScan, setLatestScan] = useState<ScanResult | null>(null);
+  const [streak, setStreak] = useState(0);
+  const [plan, setPlan] = useState<RoutinePlan | null>(null);
+  const [today, setToday] = useState<DayRecord>({ date: dateKey(), done: {} });
+  const [updateInfo, setUpdateInfo] = useState<VersionInfo | null>(null);
+
+  const refreshLocal = async () => {
+    try {
+      const [scans, s, p, d] = await Promise.all([
+        backend.scans.list(),
+        computeStreak(),
+        getPlan(),
+        getDayRecord(dateKey()),
+      ]);
+      setLatestScan(scans.length > 0 ? scans[scans.length - 1] : null);
+      setStreak(s);
+      setPlan(p);
+      setToday(d);
+    } catch {
+      // Local storage unavailable; keep empty state.
+    }
+  };
+
+  useEffect(() => {
+    refreshLocal();
+    checkForUpdate('1.1.0').then(setUpdateInfo);
+  }, []);
 
   if (!user) {
     return (
       <AuthScreen
         onAuthenticated={(u) => {
           setUser(u);
+          setProfile(getProfile());
           setScan(null);
           setScreen('home');
         }}
       />
     );
+  }
+
+  if (!profile.onboardingComplete) {
+    return <OnboardingScreen onComplete={() => { setProfile(getProfile()); setScreen('home'); }} />;
   }
 
   const handleLogout = async () => {
@@ -34,54 +75,72 @@ export default function App() {
     setUser(null);
   };
 
+  const toggleHabit = async (id: string) => {
+    const next = await setHabitDone(dateKey(), id, !today.done[id]);
+    setToday(next);
+    setStreak(await computeStreak());
+  };
+
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col bg-soft">
       <header
-        className="border-b border-white/5 px-4 py-3"
+        className="border-b border-line bg-surface/95 px-4 py-3 backdrop-blur"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 0.75rem)' }}
       >
-        <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-2">
-          <span className="text-lg font-bold">FaceMetric</span>
-          <nav className="flex items-center gap-1 text-sm">
-            <button className="rounded px-2 py-1 text-slate-400" onClick={() => setScreen('home')}>Home</button>
-            <button className="rounded px-2 py-1 text-slate-400" onClick={() => setScreen('routine')}>Routine</button>
-          </nav>
-          <div className="flex items-center gap-2">
-            <span
-              className="max-w-[96px] truncate rounded-full border border-white/10 bg-panel px-3 py-1 text-xs text-slate-300 sm:max-w-[150px]"
-              title={user.isGuest ? 'Guest session' : user.email}
-            >
-              {user.isGuest ? 'Guest' : user.email}
-            </span>
-            <button
-              onClick={handleLogout}
-              className="rounded-lg border border-white/10 px-2.5 py-1 text-xs text-slate-400 hover:text-slate-200"
-            >
-              Log Out
-            </button>
-          </div>
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
+          <span className="text-lg font-extrabold tracking-tight text-navy">Moggle</span>
+          <span
+            className="max-w-[130px] truncate rounded-full bg-purpleTint px-3 py-1 text-xs font-semibold text-purple"
+            title={user.isGuest ? 'Guest session' : user.email ?? ''}
+          >
+            {profile.name.trim() || (user.isGuest ? 'Guest' : user.displayName)}
+          </span>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-xl flex-1 p-4">
-        {screen === 'home' && <HomeScreen go={setScreen} />}
+
+      <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-2">
+        {screen === 'home' && (
+          <HomeScreen
+            go={setScreen}
+            profile={profile}
+            updateInfo={updateInfo}
+            latestScan={latestScan}
+            streak={streak}
+            plan={plan}
+            todayDone={today.done}
+            onToggleHabit={toggleHabit}
+          />
+        )}
         {screen === 'capture' && (
           <CaptureScreen
             onCapture={(r) => {
               setScan(r);
               setScreen('rating');
+              refreshLocal();
             }}
           />
         )}
         {screen === 'rating' && scan && (
           <ResultsView
             scan={scan}
+            profile={profile}
             onReset={() => setScreen('capture')}
             onBreakdown={() => setScreen('breakdown')}
           />
         )}
         {screen === 'breakdown' && scan && <BreakdownScreen metrics={scan.metrics} />}
-        {screen === 'routine' && <RoutineScreen />}
+        {screen === 'routine' && <RoutineScreen profile={profile} />}
+        {screen === 'progress' && <ProgressScreen />}
+        {screen === 'profile' && (
+          <ProfileScreen
+            onLogout={handleLogout}
+            updateInfo={updateInfo}
+            onUpdateFound={setUpdateInfo}
+          />
+        )}
       </main>
+
+      <BottomNav active={screen} go={setScreen} />
     </div>
   );
 }

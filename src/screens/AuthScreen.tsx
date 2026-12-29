@@ -83,7 +83,7 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
       </div>
 
       {/* Mode toggle */}
-      <div className="mt-7 flex rounded-xl border border-white/10 bg-panel p-1" role="tablist" aria-label="Log in or sign up">
+      <div className="mt-7 flex rounded-xl border border-line bg-surface p-1 shadow-card" role="tablist" aria-label="Log in or sign up">
         <button type="button" role="tab" aria-selected={!isSignup} className={tabCls(!isSignup)} onClick={() => switchMode('login')}>
           Log In
         </button>

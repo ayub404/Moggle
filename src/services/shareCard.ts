@@ -1,10 +1,14 @@
 import type { FaceMetrics } from '../engine/types';
+import { PILLARS } from '../engine/config';
+import type { PillarId } from '../engine/types';
 
 export interface ShareCardOptions {
   /** Include the photo (cover-fit). */
   includePhoto?: boolean;
-  /** Apply a blur filter to the photo (approximate "blurred/cropped photo toggle"). */
+  /** Blur/crop photo for privacy. */
   blurPhoto?: boolean;
+  /** Optional greeting shown above the score. */
+  greeting?: string;
 }
 
 const W = 1080;
@@ -21,22 +25,24 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 function drawBar(ctx: CanvasRenderingContext2D, label: string, score: number, y: number) {
-  ctx.font = '28px sans-serif';
-  ctx.fillStyle = '#e5e7eb';
-  ctx.fillText(label, 80, y);
-  ctx.font = '72px sans-serif';
-  ctx.fillStyle = '#22d3ee';
-  ctx.fillText(score.toFixed(0), 80, y + 70);
-  // bar
-  const barW = 900;
-  const ratio = Math.max(0, Math.min(1, score / 100));
-  roundRect(ctx, 80, y + 100, barW, 24, 12);
-  ctx.fillStyle = `rgba(34, 211, 238, ${0.15 + 0.85 * ratio})`;
+  ctx.font = '600 30px sans-serif';
+  ctx.fillStyle = '#0F172A';
+  ctx.fillText(label, 90, y);
+  ctx.font = '700 36px sans-serif';
+  ctx.fillStyle = '#6D28D9';
+  ctx.textAlign = 'right';
+  ctx.fillText(score.toFixed(0), 990, y);
+  ctx.textAlign = 'left';
+  roundRect(ctx, 90, y + 22, 900, 20, 10);
+  ctx.fillStyle = '#EDE9FE';
+  ctx.fill();
+  roundRect(ctx, 90, y + 22, Math.max(12, (Math.max(0, Math.min(100, score)) / 100) * 900), 20, 10);
+  ctx.fillStyle = '#7C3AED';
   ctx.fill();
 }
 
 export async function renderShareCard(
-  image: HTMLImageElement | HTMLCanvasElement,
+  image: HTMLImageElement | HTMLCanvasElement | undefined,
   metrics: FaceMetrics,
   options: ShareCardOptions = {},
 ): Promise<Blob> {
@@ -44,73 +50,68 @@ export async function renderShareCard(
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
-  // background
-  const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, '#0b0f19');
-  grad.addColorStop(1, '#111827');
-  ctx.fillStyle = grad;
+
+  // Dark blue -> purple hero gradient
+  const hero = ctx.createLinearGradient(0, 0, W, 820);
+  hero.addColorStop(0, '#0F172A');
+  hero.addColorStop(0.55, '#1E1B4B');
+  hero.addColorStop(1, '#6D28D9');
+  ctx.fillStyle = hero;
   ctx.fillRect(0, 0, W, H);
 
-  // photo (cover fit)
-  if (options.includePhoto) {
-    let sw = 0;
-    let sh = 0;
-    if (image instanceof HTMLImageElement) {
-      sw = image.naturalWidth;
-      sh = image.naturalHeight;
-    } else if (image instanceof HTMLCanvasElement) {
-      sw = image.width;
-      sh = image.height;
-    }
+  // Optional photo with privacy blur/crop toggle
+  if (options.includePhoto && image) {
+    let sw = 0, sh = 0;
+    if (image instanceof HTMLImageElement) { sw = image.naturalWidth; sh = image.naturalHeight; }
+    else if (image instanceof HTMLCanvasElement) { sw = image.width; sh = image.height; }
     if (sw > 0 && sh > 0) {
-      const scale = Math.max(W / sw, H / sh);
-      const dw = sw * scale;
-      const dh = sh * scale;
+      const photoY = options.blurPhoto ? 260 : 170;
+      const photoH = options.blurPhoto ? 520 : 620;
       ctx.save();
-      if (options.blurPhoto) {
-        ctx.filter = 'blur(10px)';
-      }
-      ctx.drawImage(image as HTMLImageElement, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      roundRect(ctx, 80, photoY, 920, photoH, 36);
+      ctx.clip();
+      if (options.blurPhoto) ctx.filter = 'blur(14px)';
+      const scale = Math.max(920 / sw, photoH / sh);
+      ctx.drawImage(image as HTMLImageElement, (W - sw * scale) / 2, photoY + (photoH - sh * scale) / 2, sw * scale, sh * scale);
       ctx.restore();
     }
   }
 
-  // Overall / Potential
-  ctx.fillStyle = '#e5e7eb';
-  ctx.font = '32px sans-serif';
-  ctx.fillText('Overall', 80, 220);
-  ctx.font = '96px sans-serif';
-  ctx.fillStyle = '#22d3ee';
-  ctx.fillText(metrics.overall !== null ? metrics.overall.toFixed(1) : '—', 80, 340);
-  ctx.font = '28px sans-serif';
-  ctx.fillText('Potential', 80, 430);
-  ctx.font = '96px sans-serif';
-  ctx.fillStyle = '#818cf8';
-  ctx.fillText(metrics.potential !== null ? metrics.potential.toFixed(1) : '—', 80, 540);
+  // Brand
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 42px sans-serif';
+  ctx.fillText('Moggle', 80, 115);
+  ctx.font = '500 24px sans-serif';
+  ctx.fillStyle = '#EDE9FE';
+  ctx.fillText(options.greeting ? `Hey, ${options.greeting}` : 'On-device facial geometry', 80, 155);
 
-  // Pillar bars (5 equal pillars)
-  const pillarDefs: Array<{ label: string; score: number | null }> = [
-    { label: 'Eyes', score: metrics.pillars.eyes },
-    { label: 'Jawline & Lips', score: metrics.pillars.jawline },
-    { label: 'Cheeks / Midface', score: metrics.pillars.cheeks },
-    { label: 'Symmetry', score: metrics.pillars.symmetry },
-    { label: 'Presentation', score: metrics.pillars.presentation },
-  ];
-  let y = 620;
-  for (const def of pillarDefs) {
-    drawBar(ctx, def.label, def.score ?? 0, y);
-    y += 110;
+  // Score area
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '600 28px sans-serif';
+  ctx.fillText('Overall', 80, 855);
+  ctx.font = '800 130px sans-serif';
+  ctx.fillText(metrics.overall !== null ? metrics.overall.toFixed(1) : '—', 80, 990);
+  ctx.font = '500 26px sans-serif';
+  ctx.fillStyle = '#EDE9FE';
+  ctx.fillText(`/ 100   •   ${metrics.potential !== null ? metrics.potential.toFixed(1) : '—'} / 10.0 potential`, 80, 1035);
+
+  // White breakdown panel
+  ctx.fillStyle = '#FFFFFF';
+  roundRect(ctx, 40, 1100, 1000, 680, 40);
+  ctx.fill();
+
+  const ids = Object.keys(PILLARS) as PillarId[];
+  let y = 1180;
+  for (const id of ids) {
+    drawBar(ctx, PILLARS[id].label, metrics.pillars[id] ?? 0, y);
+    y += 120;
   }
 
-  // Skin clarity note
-  ctx.fillStyle = '#9ca3af';
-  ctx.font = '24px sans-serif';
-  ctx.fillText('Skin Clarity / Presentation Proxy (lighting-sensitive estimate, not medical)', 80, y + 40);
-
   // Disclaimer
-  ctx.fillStyle = '#6b7280';
-  ctx.font = '22px sans-serif';
-  ctx.fillText('Informational & self-improvement estimate based on photo geometry — not medical, dermatological, or objective human-worth evaluation.', 80, H - 120);
+  ctx.fillStyle = '#EDE9FE';
+  ctx.font = '500 22px sans-serif';
+  ctx.fillText('Informational self-improvement estimate — not medical advice.', 80, H - 110);
+  ctx.fillText('Analyzed 100% on-device. Photos never uploaded.', 80, H - 72);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
