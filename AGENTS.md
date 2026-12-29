@@ -6,6 +6,7 @@ Guidance for AI agents working in this repo. Keep changes consistent with the sp
 - `npm run setup` — fetch the MediaPipe model and copy WASM into `public/`.
 - `npm run dev` — dev server (WASM copy runs automatically via `predev`).
 - `npm run build` — `tsc --noEmit && vite build` (also copies WASM via `prebuild`).
+- `node scripts/make-standalone.mjs` — after build, inline dist JS/CSS into single-file `facemetric.html` (runs from `file://`; MediaPipe falls back to CDN).
 - `npm test` / `npm run test:watch` — Vitest.
 - `npm run typecheck` — `tsc --noEmit`.
 

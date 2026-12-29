@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Prison Break! — escape the prison (HTML game)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f172a; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; user-select: none; touch-action: none; }
+  #game-canvas { position: fixed; inset: 0; display: block; }
+  .hud-top {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    width: min(680px, 94vw); text-align: center; pointer-events: none; z-index: 5;
+  }
+  #objective {
+    background: rgba(15,23,42,.78); border: 2px solid rgba(255,255,255,.25); border-radius: 16px;
+    padding: 9px 16px; font-weight: 800; font-size: clamp(14px, 3.6vw, 20px); color: #fde047;
+    text-shadow: 0 1px 2px #000;
+  }
+  #toast {
+    margin: 10px auto 0; max-width: 420px; background: rgba(15,23,42,.82); border-radius: 999px;
+    padding: 8px 18px; font-weight: 800; font-size: clamp(14px, 3.6vw, 18px); opacity: 0; transition: opacity .2s;
+  }
+  #toast.show { opacity: 1; }
+  .pill {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); z-index: 5; pointer-events: none;
+    background: rgba(15,23,42,.78); border: 2px solid rgba(255,255,255,.25); border-radius: 999px;
+    padding: 8px 16px; font-weight: 900; font-size: clamp(14px, 3.6vw, 19px);
+  }
+  #coin-pill { left: 12px; color: #facc15; }
+  #time-pill { right: 12px; }
+  #controls-hint {
+    position: fixed; left: 12px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 4; pointer-events: none;
+    background: rgba(15,23,42,.6); border-radius: 12px; padding: 7px 12px; font-size: 13px; color: #cbd5e1;
+  }
+  @media (max-width: 700px) { #controls-hint { display: none; } }
+  /* touch controls */
+  #joystick {
+    position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom));
+    width: 124px; height: 124px; border-radius: 50%; z-index: 6;
+    background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35); touch-action: none;
+  }
+  #joystick-knob {
+    position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px;
+    border-radius: 50%; background: rgba(255,255,255,.75); box-shadow: 0 4px 10px rgba(0,0,0,.4);
+  }
+  .touch-btn {
+    position: fixed; z-index: 6; font: inherit; font-weight: 900; color: #fff; border: 0; cursor: pointer;
+    border-radius: 50%; box-shadow: 0 5px 0 rgba(0,0,0,.35); touch-action: none;
+  }
+  #jump-btn { right: max(20px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); width: 84px; height: 84px; font-size: 17px; background: #22c55e; }
+  #interact-btn {
+    right: max(118px, calc(env(safe-area-inset-right) + 104px)); bottom: max(38px, env(safe-area-inset-bottom));
+    width: auto; height: 56px; padding: 0 20px; border-radius: 999px; font-size: 16px; background: #f59e0b;
+  }
+  #interact-btn:disabled { opacity: .35; }
+  .overlay {
+    position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: rgba(2,6,23,.55); padding: 18px; text-align: center;
+  }
+  .card { background: #1e293b; border: 3px solid #facc15; border-radius: 26px; padding: 28px 24px; max-width: 480px; width: 100%; box-shadow: 0 18px 60px rgba(0,0,0,.6); }
+  .card h1 { margin: 0 0 10px; font-size: clamp(30px, 8vw, 46px); }
+  .card h1 span { color: #facc15; }
+  .card p { margin: 0 0 18px; color: #cbd5e1; font-size: clamp(15px, 4vw, 18px); line-height: 1.5; }
+  .big-btn { font: inherit; font-size: 24px; font-weight: 900; cursor: pointer; border: 0; background: #facc15; color: #451a03; border-radius: 999px; padding: 15px 44px; box-shadow: 0 6px 0 #b45309; }
+  .big-btn:active { transform: translateY(4px); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<div class="pill" id="coin-pill">🪙 0</div>
+<div class="pill" id="time-pill">⏱ 0:00</div>
+<div class="hud-top">
+  <div id="objective">Find the green button to open your cell door!</div>
+  <div id="toast"></div>
+</div>
+<div id="controls-hint">WASD / arrows = move · Space = jump · E = interact · drag mouse = camera · Shift = run</div>
+
+<div id="joystick"><div id="joystick-knob"></div></div>
+<button class="touch-btn" id="interact-btn" type="button" disabled>Interact</button>
+<button class="touch-btn" id="jump-btn" type="button">JUMP</button>
+
+<div class="overlay" id="start-overlay">
+  <div class="card">
+    <h1>PRISON <span>BREAK!</span> 🚔</h1>
+    <p>Escape room by room: cell button → laser hall → parkour pit → gold keycard (mind the guard!) → yard gate → <b>FREEDOM pad</b>.<br/>Collect coins, touch cyan pads for checkpoints.</p>
+    <button class="big-btn" id="play-btn" type="button">▶ PLAY</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="win-overlay">
+  <div class="card">
+    <h1>YOU <span>ESCAPED!</span> 🏆</h1>
+    <p id="win-stats">Champion!</p>
+    <button class="big-btn" id="again-btn" type="button">PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // ============================== setup ==============================
+  var canvas = document.getElementById("game-canvas");
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87bfe8);
+  scene.fog = new THREE.Fog(0x87bfe8, 90, 260);
+
+  var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 600);
+  scene.add(new THREE.HemisphereLight(0xd6ecff, 0x8a6b4a, 0.95));
+  var sun = new THREE.DirectionalLight(0xfff2cc, 0.85);
+  sun.position.set(60, 120, 40);
+  scene.add(sun);
+
+  var objectiveEl = document.getElementById("objective");
+  var toastEl = document.getElementById("toast");
+  var coinEl = document.getElementById("coin-pill");
+  var timeEl = document.getElementById("time-pill");
+  var interactBtn = document.getElementById("interact-btn");
+
+  // ============================== audio (tiny synth) ==============================
+  var audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; } }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function tone(freq, dur, type, vol, slideTo, delay) {
+    if (!audioCtx) return;
+    var t = audioCtx.currentTime + (delay || 0);
+    var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    g.gain.setValueAtTime(vol || 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(audioCtx.destination); osc.start(t); osc.stop(t + dur);
+  }
+  var sndCoin = function () { tone(950, 0.1, "triangle", 0.14); tone(1400, 0.16, "triangle", 0.12, null, 0.07); };
+  var sndDing = function () { tone(660, 0.2, "sine", 0.14); tone(990, 0.25, "sine", 0.1, null, 0.1); };
+  var sndZap = function () { tone(400, 0.25, "sawtooth", 0.14, 60); };
+  var sndWin = function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.3, "triangle", 0.16, null, i * 0.13); }); };
+  var sndJump = function () { tone(280, 0.14, "sine", 0.07, 560); };
+
+  // ============================== world building ==============================
+  var WALL_H = 10, DOOR_W = 8, DOOR_H = 9;
+  var solids = [];     // {cx,cy,cz,sx,sy,sz,enabled,mesh}
+  var coins = [];      // {mesh,taken}
+  var lasers = [];     // {mesh,x,z,y,len,angle,speed}
+  var checkpoints = []; // {x,z,stage}
+  var doors = [];      // {mesh,solid,closedY,open}
+  var interactables = [];
+  var confetti = [];
+  var mover = null;    // {mesh,solid,centerZ,amp,speed,lastZ}
+
+  var MAT = function (color) { return new THREE.MeshLambertMaterial({ color: color }); };
+
+  function box(parent, w, h, d, x, y, z, color, opts) {
+    opts = opts || {};
+    var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), opts.material || MAT(color));
+    mesh.position.set(x, y, z);
+    (parent || scene).add(mesh);
+    var solid = null;
+    if (opts.solid !== false) {
+      solid = { cx: x, cy: y, cz: z, sx: w, sy: h, sz: d, enabled: true, mesh: mesh };
+      solids.push(solid);
+    }
+    return { mesh: mesh, solid: solid };
+  }
+
+  function signSprite(text, x, y, z, color) {
+    var cv = document.createElement("canvas"); cv.width = 640; cv.height = 140;
+    var g = cv.getContext("2d");
+    g.font = "900 64px system-ui, sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = 12; g.strokeStyle = "rgba(15,23,42,0.85)";
+    g.strokeText(text, 320, 72);
+    g.fillStyle = color || "#ffffff";
+    g.fillText(text, 320, 72);
+    var tex = new THREE.CanvasTexture(cv);
+    var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    spr.scale.set(17, 3.7, 1);
+    spr.position.set(x, y, z);
+    scene.add(spr);
+    return spr;
+  }
+
+  function room(x1, x2, halfW, floorColor) {
+    var len = x2 - x1, cx = (x1 + x2) / 2;
+    box(scene, len, 1, halfW * 2, cx, -0.5, 0, floorColor || 0x6b7280);
+    box(scene, len, WALL_H, 1, cx, WALL_H / 2, -halfW, 0x9aa3ad);
+    box(scene, len, WALL_H, 1, cx, WALL_H / 2, halfW, 0x9aa3ad);
+    box(scene, len, 0.5, 1.3, cx, WALL_H + 0.1, -halfW, 0xf59e0b, { solid: false });
+    box(scene, len, 0.5, 1.3, cx, WALL_H + 0.1, halfW, 0xf59e0b, { solid: false });
+  }
+
+  function partition(x, halfW, withDoor, noLintel) {
+    var sideLen = halfW - DOOR_W / 2;
+    if (sideLen > 0) {
+      box(scene, 1, WALL_H, sideLen, x, WALL_H / 2, -(DOOR_W / 2 + sideLen / 2), 0x9aa3ad);
+      box(scene, 1, WALL_H, sideLen, x, WALL_H / 2, (DOOR_W / 2 + sideLen / 2), 0x9aa3ad);
+    }
+    if (!noLintel) {
+      box(scene, 1, WALL_H - DOOR_H, DOOR_W, x, DOOR_H + (WALL_H - DOOR_H) / 2, 0, 0x9aa3ad);
+      box(scene, 1.15, 0.7, DOOR_W, x, DOOR_H + 0.4, 0, 0xf59e0b, { solid: false });
+    }
+    if (withDoor) {
+      var made = box(scene, 1, DOOR_H, DOOR_W, x, DOOR_H / 2, 0, 0xdc2626);
+      for (var i = -3; i <= 3; i++) {
+        var bar = new THREE.Mesh(new THREE.BoxGeometry(1.25, DOOR_H - 1, 0.35), MAT(0x374151));
+        bar.position.set(0, 0, i * 1.05);
+        made.mesh.add(bar);
+      }
+      var door = { mesh: made.mesh, solid: made.solid, closedY: DOOR_H / 2, open: false, opening: 0 };
+      doors.push(door);
+      return door;
+    }
+    return null;
+  }
+
+  function makePerson(colors) {
+    var group = new THREE.Group();
+    function part(w, h, d, x, y, z, color) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), MAT(color));
+      m.position.set(x, y, z); group.add(m); return m;
+    }
+    var legL = part(0.55, 1.5, 0.55, -0.35, 0.75, 0, colors.pants);
+    var legR = part(0.55, 1.5, 0.55, 0.35, 0.75, 0, colors.pants);
+    part(1.5, 1.5, 0.85, 0, 2.2, 0, colors.main);
+    part(1.55, 0.35, 0.9, 0, 1.55, 0, 0xfacc15);
+    var armL = part(0.45, 1.4, 0.45, -1.0, 2.25, 0, colors.skin);
+    var armR = part(0.45, 1.4, 0.45, 1.0, 2.25, 0, colors.skin);
+    part(1.15, 1.15, 1.15, 0, 3.5, 0, colors.skin);
+    part(0.16, 0.22, 0.06, -0.25, 3.55, 0.6, 0x111827);
+    part(0.16, 0.22, 0.06, 0.25, 3.55, 0.6, 0x111827);
+    group.scale.set(0.78, 0.78, 0.78);
+    return { group: group, legL: legL, legR: legR, armL: armL, armR: armR };
+  }
+
+  function makeCoin(x, y, z) {
+    var mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(1, 1, 0.3, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    mesh.rotation.x = Math.PI / 2;
+    mesh.position.set(x, y, z);
+    scene.add(mesh);
+    var coin = { mesh: mesh, taken: false };
+    coins.push(coin);
+    return coin;
+  }
+
+  function makeLaser(x, y, z, len, speed) {
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, y + 2.5, 12), MAT(0x374151));
+    pole.position.set(x, (y + 2.5) / 2, z);
+    scene.add(pole);
+    var beam = new THREE.Mesh(new THREE.BoxGeometry(len, 0.35, 0.35),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.9 }));
+    beam.position.set(x, y, z);
+    scene.add(beam);
+    lasers.push({ mesh: beam, x: x, z: z, y: y, len: len, angle: Math.random() * 3, speed: speed });
+  }
+
+  function checkpointPad(stage, x, z, y) {
+    var topY = y || 0;
+    box(scene, 7, 0.4, 7, x, topY + 0.2, z, 0x22d3ee,
+      { solid: false, material: new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.75 }) });
+    checkpoints.push({ x: x, z: z, y: topY, stage: stage });
+  }
+
+  function burstConfetti(x, y, z) {
+    var colors = [0xef4444, 0x3b82f6, 0x22c55e, 0xfacc15, 0xa855f7, 0xf97316];
+    for (var i = 0; i < 70; i++) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.9),
+        new THREE.MeshBasicMaterial({ color: colors[i % colors.length] }));
+      m.position.set(x, y, z);
+      scene.add(m);
+      confetti.push({
+        mesh: m, life: 3,
+        vx: (Math.random() - 0.5) * 30, vy: 16 + Math.random() * 22, vz: (Math.random() - 0.5) * 30,
+        rx: (Math.random() - 0.5) * 10, rz: (Math.random() - 0.5) * 10
+      });
+    }
+  }
+
+  // ---- ground far below/around everything
+  var base = new THREE.Mesh(new THREE.PlaneGeometry(600, 400), MAT(0x4b5563));
+  base.rotation.x = -Math.PI / 2; base.position.set(90, -1.05, 0);
+  scene.add(base);
+
+  // ---- rooms (same layout as the Roblox version)
+  room(-34, 0, 16);
+  room(0, 56, 10);
+  room(56, 112, 14);
+  room(112, 152, 14);
+  room(152, 196, 18, 0x4ade80);
+  box(scene, 30, 1, 40, 211, -0.5, 0, 0x4ade80); // grass beyond the freedom wall
+  box(scene, 1, WALL_H, 32, -34, WALL_H / 2, 0, 0x9aa3ad); // west wall
+
+  var cellDoor = partition(0, 16, true);
+  partition(56, 14, false);
+  partition(112, 14, false, true);
+  var yardGate = partition(152, 18, true);
+  box(scene, 1, WALL_H, 36, 196, WALL_H / 2, 0, 0x9aa3ad); // freedom wall
+
+  signSprite("CELL BLOCK A", -18, 12.5, 0, "#22d3ee");
+  signSprite("LASER HALL", 28, 12.5, 0, "#f87171");
+  signSprite("PARKOUR PIT", 84, 12.5, 0, "#a3e635");
+  signSprite("KEYCARD ROOM", 132, 12.5, 0, "#facc15");
+  signSprite("THE YARD — FREEDOM →", 168, 12.5, 0, "#4ade80");
+
+  // trees beyond the wall
+  [-14, 12].forEach(function (tz) {
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1, 7, 10), MAT(0x92400e));
+    trunk.position.set(208, 3.5, tz); scene.add(trunk);
+    var top = new THREE.Mesh(new THREE.SphereGeometry(4.5, 14, 12), MAT(0x22c55e));
+    top.position.set(208, 10, tz); scene.add(top);
+  });
+
+  // cell props
+  box(scene, 10, 1.5, 5, -28, 1.2, -10, 0x92400e);
+  box(scene, 9.4, 1, 4.4, -28, 2.4, -10, 0x3b82f6);
+  box(scene, 3, 1, 3.4, -31.5, 3.1, -10, 0xf8fafc);
+  var toilet = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.2, 3, 14), MAT(0xf8fafc));
+  toilet.position.set(-28, 1.5, 11); scene.add(toilet);
+  box(scene, 6, 0.6, 4, -10, 2.6, 10, 0x92400e);
+  box(scene, 8, 0.5, 8, -20, 0.25, 0, 0x22c55e, { solid: false });
+
+  // cell button
+  box(scene, 2.4, 3, 2.4, -5, 1.5, -9, 0x374151);
+  var cellButtonMesh = box(scene, 2, 1, 2, -5, 3.4, -9, 0x22c55e,
+    { material: new THREE.MeshBasicMaterial({ color: 0x22c55e }) }).mesh;
+  signSprite("PRESS!", -5, 8, -9, "#4ade80");
+
+  // lasers
+  makeLaser(16, 1.4, 0, 17, 0.9);
+  makeLaser(30, 2.3, 0, 17, -1.25); // chest-high on this character: jump it or time the sweep
+  makeLaser(44, 1.4, 0, 17, 1.5);
+  [[8, -7], [24, 7], [38, -7], [51, 7]].forEach(function (c) {
+    box(scene, 4, 4, 4, c[0], 2, c[1], 0x92400e);
+  });
+
+  // parkour: toxic strip starts at x=60 (entry strip x56..60 is safe)
+  var toxic = box(scene, 52, 0.3, 28, 86, 0.15, 0, 0x84cc16,
+    { solid: false, material: new THREE.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.85 }) }).mesh;
+  [[62, 2.0, 0], [70, 3.5, -5], [78, 5.0, 5], [86, 6.5, 0], [104, 8.5, 0]].forEach(function (p) {
+    box(scene, 7, 1, 7, p[0], p[1] - 0.5, p[2], 0xf59e0b);
+  });
+  var moverMade = box(scene, 8, 1, 8, 95, 7.1, 0, 0x22d3ee,
+    { material: new THREE.MeshBasicMaterial({ color: 0x22d3ee }) });
+  mover = { mesh: moverMade.mesh, solid: moverMade.solid, centerZ: 0, amp: 6.5, speed: 0.9, lastZ: 0 };
+  box(scene, 9, 1, 9, 114, 7 - 0.5, 0, 0xf59e0b);   // landing
+  box(scene, 7, 1, 7, 120, 4.5, 0, 0x4b5563);       // stairs down
+  box(scene, 7, 1, 7, 126, 2.1, 0, 0x4b5563);
+
+  // keycard
+  box(scene, 3, 3, 3, 146, 1.5, -10, 0x374151);
+  var keyGroup = new THREE.Group();
+  var keyMesh = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 0.35),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  keyGroup.add(keyMesh);
+  keyGroup.position.set(146, 4.8, -10);
+  scene.add(keyGroup);
+
+  // win pad
+  box(scene, 15, 0.6, 15, 178, 0.3, 0, 0x22c55e,
+    { solid: false, material: new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.8 }) });
+  signSprite("YOU ARE FREE!", 178, 10, 0, "#facc15");
+
+  // checkpoints
+  checkpointPad(2, 8, 0);
+  checkpointPad(3, 58, 0);
+  checkpointPad(4, 114, 0, 7);
+  checkpointPad(5, 124, 0);
+  checkpointPad(6, 160, 0);
+
+  // coins
+  [[-12, 3, 0], [-24, 3, -8], [12, 3, 6], [22, 3, -6], [36, 3, 6], [47, 3, -6],
+   [62, 5.5, 0], [78, 8.5, 5], [95, 11.5, 0], [104, 12, 0], [132, 3, -8], [140, 3, 8]
+  ].forEach(function (p) { makeCoin(p[0], p[1], p[2]); });
+
+  // guard
+  var guardPerson = makePerson({ main: 0x1e40af, pants: 0x1d4ed8, skin: 0xfbbf24 });
+  var guardHat = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.5), MAT(0x1e3a8a));
+  guardHat.position.set(0, 4.15, 0); guardPerson.group.add(guardHat);
+  var guardTop = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 1.1), MAT(0x1e3a8a));
+  guardTop.position.set(0, 4.7, 0); guardPerson.group.add(guardTop);
+  scene.add(guardPerson.group);
+  var guard = { x: 128, dir: 1, speed: 6, minX: 120, maxX: 144, z: 6 };
+
+  // player
+  var playerPerson = makePerson({ main: 0x2563eb, pants: 0x1e293b, skin: 0xfbbf24 });
+  scene.add(playerPerson.group);
+  var headband = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 1.2), MAT(0x1e3a8a));
+  headband.position.set(0, 3.9, 0); playerPerson.group.add(headband);
+  // soft blob shadow that follows the player
+  var blobShadow = new THREE.Mesh(new THREE.CircleGeometry(1.3, 20),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 }));
+  blobShadow.rotation.x = -Math.PI / 2;
+  scene.add(blobShadow);
+
+  // ============================== game state ==============================
+  var CELL_SPAWN = new THREE.Vector3(-20, 0.6, 0);
+  var pos = CELL_SPAWN.clone();
+  var spawnPoint = CELL_SPAWN.clone();
+  var highestCheckpoint = 1;
+  var vy = 0, grounded = false, groundSolid = null;
+  var walkPhase = 0, facing = Math.PI / 2;
+  var coinCount = 0, hasKeycard = false, won = false;
+  var playing = false, startTime = 0, finalTime = 0;
+  var invulnerableUntil = 0;
+  var camYaw = -Math.PI / 2, camPitch = 0.42, camDist = 15;
+  var elapsed = 0;
+
+  var keys = {};
+  var joy = { x: 0, y: 0 };
+  var jumpQueued = false;
+
+  function setObjective(text) { objectiveEl.textContent = text; }
+  var toastTimer = null;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2300);
+  }
+  function addCoins(n) {
+    coinCount += n;
+    coinEl.textContent = "🪙 " + coinCount;
+  }
+  function respawn(msg) {
+    pos.copy(spawnPoint);
+    vy = 0;
+    invulnerableUntil = elapsed + 1.2;
+    if (msg) toast(msg);
+  }
+  function openDoor(door) {
+    if (door.open) return;
+    door.open = true;
+    door.opening = 0.0001; // animating
+    if (door.solid) door.solid.enabled = false;
+  }
+  function resetRun() {
+    hasKeycard = false;
+    keyGroup.visible = true;
+    doors.forEach(function (d) {
+      d.open = false; d.opening = 0;
+      d.mesh.position.y = d.closedY;
+      if (d.solid) d.solid.enabled = true;
+    });
+    coins.forEach(function (c) { c.taken = false; c.mesh.visible = true; });
+    highestCheckpoint = 1;
+    spawnPoint = CELL_SPAWN.clone();
+    won = false;
+    finalTime = 0;
+    startTime = elapsed;
+    respawn(null);
+    setObjective("Find the green button to open your cell door!");
+    toast("Back to your cell. Escape again!");
+  }
+
+  // ============================== collision ==============================
+  var HALF = 0.8, HEIGHT = 3;
+  function overlaps(s) {
+    return pos.x - HALF < s.cx + s.sx / 2 && pos.x + HALF > s.cx - s.sx / 2 &&
+           pos.z - HALF < s.cz + s.sz / 2 && pos.z + HALF > s.cz - s.sz / 2 &&
+           pos.y < s.cy + s.sy / 2 && pos.y + HEIGHT > s.cy - s.sy / 2;
+  }
+  function resolveAxis(axis) {
+    for (var i = 0; i < solids.length; i++) {
+      var s = solids[i];
+      if (!s.enabled || !overlaps(s)) continue;
+      if (axis === "x") {
+        pos.x = pos.x < s.cx ? s.cx - s.sx / 2 - HALF : s.cx + s.sx / 2 + HALF;
+      } else if (axis === "z") {
+        pos.z = pos.z < s.cz ? s.cz - s.sz / 2 - HALF : s.cz + s.sz / 2 + HALF;
+      } else {
+        if (vy <= 0) {
+          pos.y = s.cy + s.sy / 2;
+          grounded = true; groundSolid = s; vy = 0;
+        } else {
+          pos.y = s.cy - s.sy / 2 - HEIGHT;
+          vy = 0;
+        }
+      }
+    }
+  }
+
+  // ============================== interactions ==============================
+  interactables.push({
+    x: -5, y: 3, z: -9, r: 5.5, label: "🔘 Open Cell Door",
+    available: function () { return !cellDoor.open; },
+    action: function () {
+      openDoor(cellDoor);
+      setObjective("Cross the Laser Hall — jump the low beams, time the high one!");
+      toast("Cell door opened!");
+      sndDing();
+    }
+  });
+  interactables.push({
+    x: 152, y: 3, z: 0, r: 7, label: "🗝 Use Keycard",
+    available: function () { return !yardGate.open; },
+    action: function () {
+      if (hasKeycard) {
+        openDoor(yardGate);
+        setObjective("Run to the FREEDOM pad! 🏆");
+        toast("Gate opened!");
+        sndDing();
+      } else {
+        toast("Locked! Grab the gold keycard first. 🔒");
+        tone(160, 0.2, "square", 0.12, 110);
+      }
+    }
+  });
+
+  var currentInteract = null;
+  function nearestInteractable() {
+    var best = null, bestD = Infinity;
+    interactables.forEach(function (it) {
+      if (!it.available()) return;
+      var dx = pos.x - it.x, dz = pos.z - it.z;
+      var d = Math.sqrt(dx * dx + dz * dz);
+      if (d < it.r && d < bestD) { best = it; bestD = d; }
+    });
+    return best;
+  }
+  function tryInteract() {
+    if (currentInteract) currentInteract.action();
+  }
+  interactBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); ensureAudio(); tryInteract(); });
+
+  // ============================== input ==============================
+  window.addEventListener("keydown", function (e) {
+    keys[e.key.toLowerCase()] = true;
+    if (e.key === " ") { e.preventDefault(); jumpQueued = true; }
+    if (e.key.toLowerCase() === "e") tryInteract();
+  });
+  window.addEventListener("keyup", function (e) { keys[e.key.toLowerCase()] = false; });
+
+  var dragging = false, lastPX = 0, lastPY = 0;
+  canvas.addEventListener("pointerdown", function (e) { dragging = true; lastPX = e.clientX; lastPY = e.clientY; });
+  window.addEventListener("pointermove", function (e) {
+    if (!dragging) return;
+    var dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+    lastPX = e.clientX; lastPY = e.clientY;
+    camYaw -= dx * 0.005;
+    camPitch = Math.max(0.12, Math.min(1.15, camPitch + dy * 0.004));
+  });
+  window.addEventListener("pointerup", function () { dragging = false; });
+  canvas.addEventListener("wheel", function (e) {
+    camDist = Math.max(8, Math.min(26, camDist + Math.sign(e.deltaY) * 1.5));
+  }, { passive: true });
+
+  // joystick
+  var joyBase = document.getElementById("joystick");
+  var joyKnob = document.getElementById("joystick-knob");
+  var joyId = null;
+  function joyHandle(e) {
+    var rect = joyBase.getBoundingClientRect();
+    var cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    var dx = e.clientX - cx, dy = e.clientY - cy;
+    var len = Math.sqrt(dx * dx + dy * dy), max = 42;
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    joy.x = dx / max; joy.y = dy / max;
+    joyKnob.style.transform = "translate(" + dx + "px," + dy + "px)";
+  }
+  joyBase.addEventListener("pointerdown", function (e) { joyId = e.pointerId; joyBase.setPointerCapture(e.pointerId); ensureAudio(); joyHandle(e); });
+  joyBase.addEventListener("pointermove", function (e) { if (e.pointerId === joyId) joyHandle(e); });
+  function joyReset(e) {
+    if (e.pointerId !== joyId) return;
+    joyId = null; joy.x = 0; joy.y = 0;
+    joyKnob.style.transform = "";
+  }
+  joyBase.addEventListener("pointerup", joyReset);
+  joyBase.addEventListener("pointercancel", joyReset);
+
+  document.getElementById("jump-btn").addEventListener("pointerdown", function (e) {
+    e.preventDefault(); ensureAudio(); jumpQueued = true;
+  });
+
+  // ============================== triggers ==============================
+  function checkTriggers() {
+    if (!playing) return;
+    var feetY = pos.y;
+
+    // toxic pit (x 60..112, on the floor)
+    if (pos.x >= 60 && pos.x <= 112 && Math.abs(pos.z) <= 14 && feetY <= 0.45 && elapsed > invulnerableUntil) {
+      sndZap(); respawn("SPLASH! The pit is toxic! 🧪"); return;
+    }
+
+    // lasers
+    if (elapsed > invulnerableUntil) {
+      for (var i = 0; i < lasers.length; i++) {
+        var L = lasers[i];
+        var dx = pos.x - L.x, dz = pos.z - L.z;
+        var along = dx * Math.cos(L.angle) - dz * Math.sin(L.angle);
+        var perp = dx * Math.sin(L.angle) + dz * Math.cos(L.angle);
+        if (Math.abs(along) < L.len / 2 && Math.abs(perp) < 1.1 &&
+            feetY < L.y + 0.6 && feetY + HEIGHT > L.y - 0.6) {
+          sndZap(); respawn("ZAP! Watch out for lasers! ⚡"); return;
+        }
+      }
+    }
+
+    // coins
+    coins.forEach(function (c) {
+      if (c.taken) return;
+      var p = c.mesh.position;
+      var dx = pos.x - p.x, dy = (pos.y + 1.5) - p.y, dz = pos.z - p.z;
+      if (dx * dx + dy * dy + dz * dz < 5.2) {
+        c.taken = true; c.mesh.visible = false;
+        addCoins(1); sndCoin(); toast("+1 coin! 🪙");
+      }
+    });
+
+    // checkpoints
+    checkpoints.forEach(function (cp) {
+      if (cp.stage <= highestCheckpoint) return;
+      var dx = pos.x - cp.x, dz = pos.z - cp.z;
+      if (Math.abs(dx) < 3.5 && Math.abs(dz) < 3.5 && Math.abs(feetY - cp.y) < 3) {
+        highestCheckpoint = cp.stage;
+        spawnPoint.set(cp.x, cp.y + 1, cp.z);
+        sndDing(); toast("Checkpoint " + cp.stage + "! ✅");
+      }
+    });
+
+    // keycard pickup
+    if (!hasKeycard && keyGroup.visible) {
+      var kd = keyGroup.position.distanceTo(new THREE.Vector3(pos.x, pos.y + 2, pos.z));
+      if (kd < 3.4) {
+        hasKeycard = true;
+        keyGroup.visible = false;
+        addCoins(5);
+        setObjective("Take the keycard to the red yard gate! 🗝");
+        toast("Keycard get! +5 coins 🪙");
+        sndDing();
+      }
+    }
+
+    // guard catch
+    var gdx = pos.x - guard.x, gdz = pos.z - guard.z;
+    if (pos.x > 114 && pos.x < 152 && Math.sqrt(gdx * gdx + gdz * gdz) < 3.2 && elapsed > invulnerableUntil) {
+      sndZap(); respawn("CAUGHT! The guard sent you back! 🚔"); return;
+    }
+
+    // win pad
+    if (!won && Math.abs(pos.x - 178) < 7 && Math.abs(pos.z) < 7 && feetY < 2) {
+      won = true;
+      finalTime = elapsed - startTime;
+      addCoins(10);
+      burstConfetti(pos.x, pos.y + 5, pos.z);
+      sndWin();
+      var mins = Math.floor(finalTime / 60), secs = Math.floor(finalTime % 60);
+      document.getElementById("win-stats").textContent =
+        "You escaped in " + mins + ":" + (secs < 10 ? "0" : "") + secs + " with " + coinCount + " coins! 🪙";
+      document.getElementById("win-overlay").classList.remove("hidden");
+    }
+  }
+  // ============================== update ==============================
+  function updatePlayer(dt) {
+    // mover carry (uses last frame's grounded solid)
+    if (groundSolid && mover && groundSolid === mover.solid) {
+      pos.z += mover.mesh.position.z - mover.lastZ;
+    }
+
+    // input direction in camera space
+    var ix = 0, iz = 0;
+    if (keys["w"] || keys["arrowup"]) iz += 1;
+    if (keys["s"] || keys["arrowdown"]) iz -= 1;
+    if (keys["a"] || keys["arrowleft"]) ix -= 1;
+    if (keys["d"] || keys["arrowright"]) ix += 1;
+    ix += joy.x;
+    iz += -joy.y;
+    var ilen = Math.sqrt(ix * ix + iz * iz);
+    if (ilen > 1) { ix /= ilen; iz /= ilen; ilen = 1; }
+
+    var forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+    var right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+    var wish = new THREE.Vector3()
+      .addScaledVector(forward, iz)
+      .addScaledVector(right, ix);
+
+    var speed = (keys["shift"] ? 16 : 11) * (ilen > 0 ? 1 : 0);
+    var vx = wish.x * speed, vz = wish.z * speed;
+
+    // gravity + jump
+    vy -= 42 * dt;
+    if (vy < -60) vy = -60;
+    if (jumpQueued && grounded) {
+      vy = 17; grounded = false; groundSolid = null; sndJump();
+    }
+    jumpQueued = false;
+
+    pos.x += vx * dt; resolveAxis("x");
+    pos.z += vz * dt; resolveAxis("z");
+    var wasGrounded = grounded;
+    grounded = false; groundSolid = null;
+    pos.y += vy * dt; resolveAxis("y");
+    if (grounded && !wasGrounded && vy === 0) { /* landed */ }
+
+    // facing + walk animation
+    var moving = ilen > 0.1;
+    if (moving) {
+      facing = Math.atan2(wish.x, wish.z);
+      walkPhase += dt * (speed > 12 ? 13 : 10);
+    }
+    playerPerson.group.position.copy(pos);
+    playerPerson.group.rotation.y = facing;
+    var swing = moving ? Math.sin(walkPhase) * 0.65 : 0;
+    playerPerson.legL.rotation.x = swing;
+    playerPerson.legR.rotation.x = -swing;
+    playerPerson.armL.rotation.x = -swing * 0.8;
+    playerPerson.armR.rotation.x = swing * 0.8;
+    if (!grounded && !moving) {
+      playerPerson.legL.rotation.x = 0.4;
+      playerPerson.legR.rotation.x = -0.25;
+    }
+    blobShadow.position.set(pos.x, pos.y + 0.06, pos.z);
+  }
+
+  function updateWorld(dt, t) {
+    // lasers
+    lasers.forEach(function (L) {
+      L.angle += L.speed * dt;
+      L.mesh.rotation.y = L.angle;
+    });
+    // coins spin
+    coins.forEach(function (c) {
+      if (!c.taken) c.mesh.rotation.y += dt * 2.6;
+    });
+    // keycard float/spin
+    if (keyGroup.visible) {
+      keyGroup.rotation.y += dt * 2.2;
+      keyGroup.position.y = 4.8 + Math.sin(t * 2.2) * 0.35;
+    }
+    // moving platform (+ carry data)
+    if (mover) {
+      var nz = mover.centerZ + Math.sin(elapsed * mover.speed) * mover.amp;
+      mover.mesh.position.z = nz;
+      if (mover.solid) { mover.solid.cz = nz; }
+    }
+    // doors sliding down
+    doors.forEach(function (d) {
+      if (d.opening > 0 && d.opening < 1) {
+        d.opening = Math.min(1, d.opening + dt / 0.9);
+        d.mesh.position.y = d.closedY - d.opening * (DOOR_H + 1);
+      }
+    });
+    // confetti
+    for (var i = confetti.length - 1; i >= 0; i--) {
+      var c = confetti[i];
+      c.life -= dt;
+      c.vy -= 36 * dt;
+      c.mesh.position.x += c.vx * dt;
+      c.mesh.position.y += c.vy * dt;
+      c.mesh.position.z += c.vz * dt;
+      c.mesh.rotation.x += c.rx * dt;
+      c.mesh.rotation.z += c.rz * dt;
+      if (c.life <= 0 || c.mesh.position.y < 0.2) {
+        scene.remove(c.mesh);
+        confetti.splice(i, 1);
+      }
+    }
+    // guard patrol
+    guard.x += guard.dir * guard.speed * dt;
+    if (guard.x > guard.maxX) guard.dir = -1;
+    if (guard.x < guard.minX) guard.dir = 1;
+    guardPerson.group.position.set(guard.x, 0, guard.z);
+    guardPerson.group.rotation.y = guard.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    var gswing = Math.sin(elapsed * 9) * 0.5;
+    guardPerson.legL.rotation.x = gswing;
+    guardPerson.legR.rotation.x = -gswing;
+    guardPerson.armL.rotation.x = -gswing * 0.7;
+    guardPerson.armR.rotation.x = gswing * 0.7;
+  }
+
+  function updateCamera() {
+    var target = new THREE.Vector3(pos.x, pos.y + 3.2, pos.z);
+    var off = new THREE.Vector3(
+      Math.sin(camYaw) * Math.cos(camPitch),
+      Math.sin(camPitch),
+      Math.cos(camYaw) * Math.cos(camPitch)
+    ).multiplyScalar(camDist);
+    camera.position.copy(target).add(off);
+    camera.lookAt(target);
+  }
+
+  var clock = new THREE.Clock();
+  var lastSec = -1;
+  function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(0.05, clock.getDelta());
+    elapsed += dt;
+    var t = clock.elapsedTime;
+
+    updateWorld(dt, t);
+    if (playing) {
+      updatePlayer(dt);
+      checkTriggers();
+      currentInteract = nearestInteractable();
+      if (currentInteract) {
+        interactBtn.disabled = false;
+        interactBtn.textContent = currentInteract.label;
+      } else {
+        interactBtn.disabled = true;
+        interactBtn.textContent = "Interact";
+      }
+      var showTime = won ? finalTime : elapsed - startTime;
+      var sec = Math.floor(showTime);
+      if (sec !== lastSec) {
+        lastSec = sec;
+        var mins = Math.floor(sec / 60), secs = sec % 60;
+        timeEl.textContent = "⏱ " + mins + ":" + (secs < 10 ? "0" : "") + secs;
+      }
+    } else {
+      // attract mode: slow orbit around the cell while the start card is up
+      camYaw += dt * 0.12;
+      playerPerson.group.position.copy(pos);
+    }
+    if (mover) mover.lastZ = mover.mesh.position.z;
+    updateCamera();
+    renderer.render(scene, camera);
+  }
+
+  // ============================== start / restart ==============================
+  document.getElementById("play-btn").addEventListener("click", function () {
+    ensureAudio();
+    document.getElementById("start-overlay").classList.add("hidden");
+    playing = true;
+    startTime = elapsed;
+    camYaw = -Math.PI / 2;
+    toast("Find the green button in your cell! 🔘");
+  });
+  document.getElementById("again-btn").addEventListener("click", function () {
+    ensureAudio();
+    document.getElementById("win-overlay").classList.add("hidden");
+    resetRun();
+  });
+
+  window.addEventListener("resize", function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate();
+})();
+</script>
+</body>
+</html>
