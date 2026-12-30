@@ -3,6 +3,7 @@ import type { FaceMetrics, MetricId, PillarId, Unit } from '../engine/types';
 import type { ScanResult } from '../scan';
 import type { RoutineItem, RoutinePlan } from './routine';
 import { isMinor, type UserProfile } from './profile';
+import { describeMetric, humanMetricLabel, V2_KEY_BY_LEGACY_ID } from './format';
 
 export interface ScoredMetric {
   id: MetricId;
@@ -22,7 +23,7 @@ export interface ScoredMetric {
 }
 
 export interface BreakdownEntry extends ScoredMetric {
-  /** 2-3 sentence plain-language explanation grounded in the measurement. */
+  /** 1-2 plain-language sentences grounded in the measurement. */
   deepExplanation: string;
   /** Practical grooming / hair / lighting context tailored to profile. */
   context: string;
@@ -46,9 +47,9 @@ export interface DeepPillar {
 
 const DISPLAY_PILLARS: Array<{ key: DeepPillar['key']; title: string; pillars: PillarId[] }> = [
   { key: 'eyes', title: 'Eyes', pillars: ['eyes'] },
-  { key: 'jawline', title: 'Jawline & Lower Third', pillars: ['jawline'] },
-  { key: 'cheeks', title: 'Cheekbones & Midface', pillars: ['cheeks'] },
-  { key: 'harmony', title: 'Harmony & Symmetry', pillars: ['symmetry'] },
+  { key: 'jawline', title: 'Jawline', pillars: ['jawline'] },
+  { key: 'cheeks', title: 'Cheekbones', pillars: ['cheeks'] },
+  { key: 'harmony', title: 'Symmetry', pillars: ['symmetry'] },
 ];
 
 const FIXED_METRICS = new Set<MetricId>([
@@ -58,7 +59,7 @@ const FIXED_METRICS = new Set<MetricId>([
 ]);
 
 export function labelOf(id: MetricId): string {
-  return id.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+  return humanMetricLabel(id);
 }
 
 export function getScoredMetrics(metrics: FaceMetrics): ScoredMetric[] {
@@ -74,7 +75,7 @@ export function getScoredMetrics(metrics: FaceMetrics): ScoredMetric[] {
       : 0;
     out.push({
       id,
-      label: labelOf(id),
+      label: humanMetricLabel(id),
       raw: r.raw,
       unit: cfg.unit,
       score: r.score,
@@ -84,8 +85,8 @@ export function getScoredMetrics(metrics: FaceMetrics): ScoredMetric[] {
       deviation,
       idealRange: r.idealRange,
       formula: cfg.formula,
-      explanation: cfg.explanation,
-      source: cfg.source,
+      explanation: r.explanation,
+      source: r.source,
       pillar: METRIC_PILLAR[id],
     });
   }
@@ -107,7 +108,7 @@ function contextFor(id: MetricId, profile: UserProfile): string {
         : 'A balanced, untucked style that keeps the face outline visible works well for a neutral framing preset.';
 
   if (id === 'fwr' || id === 'lowerThirdRatio' || id === 'bigonialBizygomatic' || id === 'chinPhiltrumRatio') {
-    return `${presetTip} ${tone(minor, 'Hair framing and posture are the realistic presentation levers here; bone proportions themselves are fixed.', 'These are natural structural proportions — focus on comfortable posture and framing rather than trying to change your face.')}`;
+    return `${presetTip} ${tone(minor, 'Hair framing and posture are the realistic presentation levers here; bone proportions themselves are fixed.', 'These natural proportions are part of you — focus on comfortable posture and framing rather than trying to change your face.')}`;
   }
   if (id === 'ear' || id === 'canthalTilt') {
     return `Eye openness varies with expression, sleep, and lighting. ${tone(minor, 'Rest, hydration, and a well-lit, relaxed capture give the steadiest reading.', 'A good night of sleep and a relaxed, well-lit photo are the best ways to support a clear reading.')}`;
@@ -121,16 +122,8 @@ function contextFor(id: MetricId, profile: UserProfile): string {
   return 'Even, diffuse front lighting and a steady camera distance make repeat scans easier to compare honestly.';
 }
 
-function deepExplanationFor(m: ScoredMetric, minor: boolean): string {
-  const bandText = m.idealRange
-    ? `The measured value is ${m.raw.toFixed(3)} (${m.unit}), with a reference band of ${m.idealRange[0]}–${m.idealRange[1]} and σ ${m.sigma}.`
-    : `The measured value is ${m.raw.toFixed(3)} (${m.unit}); this metric is descriptive only and has no normative target.`;
-  const position = m.score === null
-    ? 'It is reported for context rather than scored.'
-    : m.deviation === 0
-      ? `It sits within the reference band and scores ${m.score.toFixed(0)}/100.`
-      : `It sits ${m.deviation.toFixed(3)} outside the band, giving a Gaussian score of ${m.score.toFixed(0)}/100.`;
-  return `${m.explanation} ${bandText} ${position} ${tone(minor, 'Treat this as one neutral data point, not a verdict.', 'This is simply one neutral measurement for self-understanding.')}`;
+function deepExplanationFor(m: ScoredMetric): string {
+  return describeMetric(V2_KEY_BY_LEGACY_ID[m.id] ?? m.id, m.score);
 }
 
 export function buildDeepBreakdown(scan: ScanResult, profile: UserProfile): DeepPillar[] {
@@ -141,7 +134,7 @@ export function buildDeepBreakdown(scan: ScanResult, profile: UserProfile): Deep
       .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
       .map((m) => ({
         ...m,
-        deepExplanation: deepExplanationFor(m, isMinor(profile)),
+        deepExplanation: deepExplanationFor(m),
         context: contextFor(m.id, profile),
       }));
     const avg = entries.length > 0
@@ -156,7 +149,7 @@ export function buildExecutiveSummary(scan: ScanResult, profile: UserProfile): {
   focus: SummaryPoint[];
   narrative: string;
 } {
-  const scored = getScoredMetrics(scan.metrics).sort((a, b) => b.score - a.score);
+  const scored = getScoredMetrics(scan.metrics);
   const minor = isMinor(profile);
   const toPoint = (m: ScoredMetric): SummaryPoint => ({
     id: m.id,
@@ -164,21 +157,39 @@ export function buildExecutiveSummary(scan: ScanResult, profile: UserProfile): {
     raw: m.raw,
     score: m.score,
     kind: FIXED_METRICS.has(m.id) ? 'fixed' : 'improvable',
-    narrative: `${m.label} measured ${m.raw.toFixed(3)}${m.unit === 'deg' ? '°' : ''} (score ${m.score.toFixed(0)}/100). ${m.explanation}`,
+    narrative: describeMetric(V2_KEY_BY_LEGACY_ID[m.id] ?? m.id, m.score),
   });
-  const strengths = scored.slice(0, 2).map(toPoint);
-  const focus = [...scored].reverse().slice(0, 2).map(toPoint);
+  // Only genuine top-tier measurements belong under strengths.
+  const strengths = scored
+    .filter((m) => m.score >= 70)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 2)
+    .map(toPoint);
+  const strengthIds = new Set(strengths.map((s) => s.id));
+  const focus = scored
+    .filter((m) => !strengthIds.has(m.id))
+    .sort((a, b) => a.score - b.score)
+    .slice(0, 2)
+    .map(toPoint);
   const overall = scan.metrics.overall;
-  const narrative = overall === null
-    ? 'No complete measurement was available for this photo.'
-    : `Overall geometry score is ${overall.toFixed(1)}/100 with ${scan.confidence}% scan confidence. ` +
-      (strengths.length > 0 ? `Your strongest measured proportions here are ${strengths.map((s) => s.label.toLowerCase()).join(' and ')}. ` : '') +
-      (focus.length > 0 ? `The largest deviations are in ${focus.map((f) => f.label.toLowerCase()).join(' and ')}. ` : '') +
-      tone(
-        minor,
-        'Structural ratios are fixed; presentation factors like lighting, grooming, posture, sleep, and skin care are the areas you can gently work on.',
-        'Your face is already you — structural ratios are natural, and small daily habits like sleep, hydration, and comfortable grooming are the only things worth focusing on.',
-      );
+
+  if (overall === null) {
+    return { strengths, focus, narrative: 'No complete measurement was available for this photo.' };
+  }
+
+  const strengthText = strengths.length > 0
+    ? `${strengths.map((s) => s.label).join(' and ')} ${strengths.length > 1 ? 'stand' : 'stands'} out as your strongest ${strengths.length > 1 ? 'areas' : 'area'}.`
+    : 'No single measurement landed in the top tier this time — your results are balanced overall.';
+  const focusText = focus.length > 0
+    ? `The most room for visible improvement is in ${focus.map((f) => f.label.toLowerCase()).join(' and ')}.`
+    : '';
+  const closing = tone(
+    minor,
+    'Natural structure stays fixed; lighting, grooming, posture, sleep, and skin care are the practical levers you can work on.',
+    'Your natural proportions are already yours — gentle daily habits like sleep, hydration, and comfortable grooming are the best things to focus on.',
+  );
+  const narrative = [strengthText, focusText, closing].filter(Boolean).join(' ');
+
   return { strengths, focus, narrative };
 }
 
@@ -207,9 +218,15 @@ export function buildProfileAwarePlan(scan: ScanResult, profile: UserProfile): R
     { id: 'pm-sleep', label: profile.goals.includes('eyesSleep') || minor
       ? 'Aim for a consistent, restful bedtime to support the under-eye area'
       : 'Keep a consistent sleep schedule to reduce under-eye fatigue', group: 'Evening' },
-    { id: 'groom-frame', label: `${PILLARS[lowestPillar].label} focus: ${scored[0] ? `${scored[0].label} is your lowest measured sub-metric; ${scored[0].explanation}` : 'keep framing neat and visible'}`, group: 'Grooming & Hair Framing' },
+    {
+      id: 'groom-frame',
+      label: scored[0]
+        ? `${PILLARS[lowestPillar].label} focus: ${scored[0].label} has the most room to improve — keep framing and grooming simple so your stronger features stay visible`
+        : `${PILLARS[lowestPillar].label} focus: keep framing neat and visible`,
+      group: 'Grooming & Hair Framing',
+    },
     { id: 'groom-preset', label: contextFor(scored[0]?.id ?? 'fwr', profile), group: 'Grooming & Hair Framing' },
-    { id: 'weekly-scan', label: 'Weekly rescan under similar lighting and distance to compare raw ratios', group: 'Weekly Check-In' },
+    { id: 'weekly-scan', label: 'Weekly rescan under similar lighting and distance to compare your progress honestly', group: 'Weekly Check-In' },
     { id: 'weekly-review', label: 'Review your progress trend and adjust only presentation habits', group: 'Weekly Check-In' },
   ];
 

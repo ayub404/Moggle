@@ -11,7 +11,7 @@
  * this interface and should not need to change.
  */
 
-export type AuthProvider = 'password' | 'google' | 'guest';
+export type AuthProvider = 'password' | 'guest';
 
 export interface AuthUser {
   id: string;
@@ -25,10 +25,10 @@ export interface AuthUser {
 export interface AuthService {
   login(email: string, password: string): Promise<AuthUser>;
   signup(email: string, password: string): Promise<AuthUser>;
-  loginWithGoogle(): Promise<AuthUser>;
   continueAsGuest(): Promise<AuthUser>;
   logout(): Promise<void>;
   getCurrentUser(): AuthUser | null;
+  clearLocalAuth(): Promise<void>;
 }
 
 export class AuthError extends Error {
@@ -176,15 +176,6 @@ export const authService: AuthService = {
     return user;
   },
 
-  async loginWithGoogle() {
-    // STUB: plug in Firebase/Supabase Google sign-in here, e.g. build the
-    // provider request, await the credential, map it to AuthUser, persist
-    // the session with writeSession(user), and return the user.
-    throw new AuthError(
-      'Google sign-in is not configured yet. Add Firebase/Supabase credentials in src/services/auth.ts (loginWithGoogle) to enable it.',
-    );
-  },
-
   async continueAsGuest() {
     const existing = readSession();
     if (existing?.isGuest) return existing;
@@ -207,14 +198,23 @@ export const authService: AuthService = {
   getCurrentUser() {
     return readSession();
   },
+
+  async clearLocalAuth() {
+    writeSession(null);
+    try {
+      localStorage.removeItem(USERS_KEY);
+    } catch {
+      // storage unavailable
+    }
+  },
 };
 
 // Named convenience exports (the interface surface App/screens use).
 export const login = authService.login;
 export const signup = authService.signup;
-export const loginWithGoogle = authService.loginWithGoogle;
 export const continueAsGuest = authService.continueAsGuest;
 export const logout = authService.logout;
 export const getCurrentUser = authService.getCurrentUser;
+export const clearLocalAuth = authService.clearLocalAuth;
 
 export default authService;

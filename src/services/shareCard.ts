@@ -26,18 +26,21 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 function drawBar(ctx: CanvasRenderingContext2D, label: string, score: number, y: number) {
   ctx.font = '600 30px sans-serif';
-  ctx.fillStyle = '#0F172A';
+  ctx.fillStyle = '#F8FAFC';
   ctx.fillText(label, 90, y);
   ctx.font = '700 36px sans-serif';
-  ctx.fillStyle = '#6D28D9';
+  ctx.fillStyle = '#C4B5FD';
   ctx.textAlign = 'right';
-  ctx.fillText(score.toFixed(0), 990, y);
+  ctx.fillText(score.toFixed(1), 990, y);
   ctx.textAlign = 'left';
   roundRect(ctx, 90, y + 22, 900, 20, 10);
-  ctx.fillStyle = '#EDE9FE';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
   ctx.fill();
   roundRect(ctx, 90, y + 22, Math.max(12, (Math.max(0, Math.min(100, score)) / 100) * 900), 20, 10);
-  ctx.fillStyle = '#7C3AED';
+  const fill = ctx.createLinearGradient(90, 0, 990, 0);
+  fill.addColorStop(0, '#7C3AED');
+  fill.addColorStop(1, '#38BDF8');
+  ctx.fillStyle = fill;
   ctx.fill();
 }
 
@@ -51,11 +54,11 @@ export async function renderShareCard(
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
 
-  // Dark blue -> purple hero gradient
+  // Midnight Navy -> Electric Iris gradient
   const hero = ctx.createLinearGradient(0, 0, W, 820);
-  hero.addColorStop(0, '#0F172A');
+  hero.addColorStop(0, '#070B14');
   hero.addColorStop(0.55, '#1E1B4B');
-  hero.addColorStop(1, '#6D28D9');
+  hero.addColorStop(1, '#5B21B6');
   ctx.fillStyle = hero;
   ctx.fillRect(0, 0, W, H);
 
@@ -88,17 +91,21 @@ export async function renderShareCard(
   // Score area
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '600 28px sans-serif';
-  ctx.fillText('Overall', 80, 855);
+  ctx.fillText('Overall Score', 80, 855);
   ctx.font = '800 130px sans-serif';
   ctx.fillText(metrics.overall !== null ? metrics.overall.toFixed(1) : '—', 80, 990);
   ctx.font = '500 26px sans-serif';
   ctx.fillStyle = '#EDE9FE';
-  ctx.fillText(`/ 100   •   ${metrics.potential !== null ? metrics.potential.toFixed(1) : '—'} / 10.0 potential`, 80, 1035);
+  ctx.fillText('/ 100', 80, 1035);
 
-  // White breakdown panel
-  ctx.fillStyle = '#FFFFFF';
+  // Midnight Navy breakdown panel
+  ctx.fillStyle = '#10172A';
   roundRect(ctx, 40, 1100, 1000, 680, 40);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+  ctx.lineWidth = 2;
+  roundRect(ctx, 40, 1100, 1000, 680, 40);
+  ctx.stroke();
 
   const ids = Object.keys(PILLARS) as PillarId[];
   let y = 1180;

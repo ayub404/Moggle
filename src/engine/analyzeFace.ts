@@ -91,38 +91,30 @@ const RAW_TO_METRIC_ID: Partial<Record<MetricId, string>> = {
 
 function mapMetrics(report: FullScoreReport): FaceMetrics {
   const results = {} as Record<MetricId, MetricResult>;
+  const allV2 = Object.values(report.pillars).flatMap((p) => p.metrics);
   for (const id of Object.keys(METRICS) as MetricId[]) {
     const cfg = METRICS[id];
     const rawKey = RAW_TO_METRIC_ID[id];
     const raw = rawKey ? report.rawMetrics[rawKey] : undefined;
+    const hasRaw = typeof raw === 'number' && Number.isFinite(raw);
+    const match = rawKey && hasRaw ? allV2.find((m) => m.key === rawKey) : undefined;
     results[id] = {
       id,
-      raw: typeof raw === 'number' && Number.isFinite(raw) ? raw : null,
-      score: typeof raw === 'number' && Number.isFinite(raw)
-        ? Math.round(report.pillars.eyes.score) // placeholder replaced below via calibrated helper
-        : null,
+      raw: hasRaw ? (raw as number) : null,
+      score: match ? match.score : null,
       unit: cfg.unit,
-      idealRange: cfg.idealMin !== null && cfg.idealMax !== null ? [cfg.idealMin, cfg.idealMax] : null,
-      sigma: cfg.sigma,
+      idealRange: match
+        ? [match.mu - match.sigmaNeg, match.mu + match.sigmaPos]
+        : cfg.idealMin !== null && cfg.idealMax !== null
+          ? [cfg.idealMin, cfg.idealMax]
+          : null,
+      sigma: match ? (match.sigmaNeg + match.sigmaPos) / 2 : cfg.sigma,
       formula: cfg.formula,
       explanation: cfg.explanation,
-      source: cfg.source,
-      confidence: typeof raw === 'number' && Number.isFinite(raw) ? 'high' : 'unavailable',
-      reason: typeof raw === 'number' && Number.isFinite(raw) ? undefined : 'Landmarks missing or invalid',
+      source: match?.confidenceNote ? 'CIELAB (lighting-sensitive)' : cfg.source,
+      confidence: hasRaw ? 'high' : 'unavailable',
+      reason: hasRaw ? undefined : 'Landmarks missing or invalid',
     };
-  }
-  // Populate exact calibrated scores from the V2 report's per-metric results.
-  const allV2 = Object.values(report.pillars).flatMap((p) => p.metrics);
-  for (const id of Object.keys(METRICS) as MetricId[]) {
-    const rawKey = RAW_TO_METRIC_ID[id];
-    if (!rawKey) continue;
-    const match = allV2.find((m) => m.key === rawKey);
-    if (match && results[id].raw !== null) {
-      results[id].score = match.score;
-      results[id].idealRange = [match.mu - match.sigmaNeg, match.mu + match.sigmaPos];
-      results[id].sigma = (match.sigmaNeg + match.sigmaPos) / 2;
-      results[id].source = match.confidenceNote ? 'CIELAB (lighting-sensitive)' : results[id].source;
-    }
   }
   const pillars: Record<PillarId, number | null> = {
     eyes: report.pillars.eyes.score,
@@ -232,11 +224,6 @@ export async function analyzeFace(
     return { code: 'MODEL_ERROR', message: `Model error: ${msg}` };
   }
 
-  // Debug table for calibration verification.
-  console.table(Object.values(report.pillars).flatMap((p) => p.metrics).map((m) => ({
-    key: m.key, raw: m.rawValue, mu: m.mu, sigmaNeg: m.sigmaNeg, sigmaPos: m.sigmaPos, d: m.d, score: m.score,
-  })));
-
   const metrics = mapMetrics(report);
   const skin = mapSkin(report);
   const warnings = [...report.expressionWarnings, ...report.poseWarnings, ...report.lightingWarnings];
@@ -245,13 +232,6 @@ export async function analyzeFace(
   }
   const confidence = Math.round(report.confidence * 100);
   const landmarks: Landmarks = (primaryDetection?.landmarks ?? []).map((l) => ({ x: l.x, y: l.y, z: l.z }));
-
-  console.log('[Moggle] Analysis complete', {
-    confidence,
-    uncertaintyPts: report.uncertaintyPts,
-    overall: report.overall,
-    ttaApplied: report.ttaApplied,
-  });
 
   return {
     landmarks,

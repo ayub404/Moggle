@@ -73,14 +73,18 @@ canvas {
 }
 
 .moggle-btn-primary {
-  background: #ffffff;
-  color: #0b1120;
-  font-weight: 600;
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 45%, #0ea5e9 100%);
+  color: #ffffff;
+  font-weight: 700;
   border-radius: 9999px;
-  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px -10px rgba(124, 58, 237, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: filter 160ms ease, transform 160ms ease;
 }
-.moggle-btn-primary:hover {
-  background: #eef2ff;
+.moggle-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.moggle-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .moggle-btn-secondary {
@@ -88,6 +92,16 @@ canvas {
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #f1f5f9;
   border-radius: 9999px;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.moggle-btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(167, 139, 250, 0.4);
+}
+
+:where(button, a, input, select, summary):focus-visible {
+  outline: 2px solid #a78bfa;
+  outline-offset: 2px;
 }
 
 .moggle-score-gradient {
@@ -120,7 +134,10 @@ canvas {
   color: var(--text-primary);
 }
 .input-field::placeholder { color: var(--text-muted); }
-.input-field:focus { border-color: var(--brand-iris); }
+.input-field:focus {
+  border-color: var(--brand-iris);
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.16);
+}
 .slide-in { animation: none; }
 .shimmer {
   background: linear-gradient(90deg, var(--bg-surface-1) 25%, var(--bg-surface-2) 50%, var(--bg-surface-1) 75%);
@@ -166,4 +183,8 @@ canvas {
     transition: none !important;
   }
   .moggle-range-marker { transform: translateX(-50%); }
+  .moggle-btn-primary,
+  .moggle-btn-secondary {
+    transition: none !important;
+  }
 }

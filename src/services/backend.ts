@@ -8,20 +8,18 @@ import {
   continueAsGuest,
   getCurrentUser,
   login,
-  loginWithGoogle,
   logout,
   signup,
   type AuthUser,
 } from './auth';
 import { getProfile, saveProfile, type UserProfile } from './profile';
-import { clearAllLocalData, getScans, saveScan } from './storage';
+import { clearAllLocalData, deleteScan, getScans, saveScan } from './storage';
 import type { ScanResult } from '../scan';
 import { computeStreak, getDayRecord, getLast7Days, getPlan, savePlan, setHabitDone, clearRoutineData, type DayRecord, type RoutinePlan } from './routine';
 
 export interface AuthRepo {
   login(email: string, password: string): Promise<AuthUser>;
   signup(email: string, password: string): Promise<AuthUser>;
-  loginWithGoogle(): Promise<AuthUser>;
   continueAsGuest(): Promise<AuthUser>;
   logout(): Promise<void>;
   getCurrentUser(): AuthUser | null;
@@ -35,6 +33,7 @@ export interface ProfileRepo {
 export interface ScanHistoryRepo {
   list(): Promise<ScanResult[]>;
   save(scan: ScanResult): Promise<void>;
+  remove(id: string): Promise<void>;
 }
 
 export interface RoutineRepo {
@@ -55,9 +54,9 @@ export interface Backend {
 }
 
 export const localBackend: Backend = {
-  auth: { login, signup, loginWithGoogle, continueAsGuest, logout, getCurrentUser },
+  auth: { login, signup, continueAsGuest, logout, getCurrentUser },
   profile: { get: getProfile, save: saveProfile },
-  scans: { list: getScans, save: saveScan },
+  scans: { list: getScans, save: saveScan, remove: deleteScan },
   routine: {
     getDay: getDayRecord,
     setHabit: setHabitDone,

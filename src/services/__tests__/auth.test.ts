@@ -42,8 +42,11 @@ describe('authService (local V1 persistence)', () => {
     expect(authService.getCurrentUser()).toBeNull();
   });
 
-  it('Google sign-in is an explicit not-configured stub', async () => {
-    await expect(authService.loginWithGoogle()).rejects.toBeInstanceOf(AuthError);
+  it('clears local accounts when all local data is deleted', async () => {
+    await authService.signup('wipe@example.com', 'secret6');
+    expect(authService.getCurrentUser()?.email).toBe('wipe@example.com');
+    await authService.clearLocalAuth();
     expect(authService.getCurrentUser()).toBeNull();
+    await expect(authService.login('wipe@example.com', 'secret6')).rejects.toBeInstanceOf(AuthError);
   });
 });

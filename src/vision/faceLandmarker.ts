@@ -47,7 +47,6 @@ export async function initFaceLandmarker(): Promise<void> {
       return;
     } catch (e) {
       lastErr = e;
-      console.warn(`[FaceMetric] FaceLandmarker init failed @ ${attempt.wasmBase}, trying next`, e);
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error('Failed to initialize FaceLandmarker');

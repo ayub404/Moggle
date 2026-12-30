@@ -23,7 +23,6 @@ interface CreateOptions {
 }
 
 async function createTask(opts: CreateOptions): Promise<FaceLandmarkerTask> {
-  console.log(`[FaceMetric] Loading wasm from ${opts.wasmBase}`);
   const wasmFileset = await FilesetResolver.forVisionTasks(opts.wasmBase);
   return await FaceLandmarker.createFromOptions(wasmFileset, {
     baseOptions: { modelAssetPath: opts.modelAssetPath, delegate: opts.delegate },
@@ -52,7 +51,6 @@ async function initLandmarkerTask(): Promise<FaceLandmarkerTask> {
       return await tryCreate(attempt.delegate, attempt.wasmBase, attempt.modelAssetPath);
     } catch (e) {
       lastErr = e;
-      console.warn(`[FaceMetric] Failed with ${attempt.delegate} @ ${attempt.wasmBase}, trying next`, e);
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error('Failed to initialize FaceLandmarker');
@@ -62,7 +60,6 @@ async function initLandmarkerTask(): Promise<FaceLandmarkerTask> {
 export function initLandmarker(): Promise<void> {
   if (task) return Promise.resolve();
   if (!initPromise) {
-    console.log('[FaceMetric] Loading model...');
     initPromise = initLandmarkerTask()
       .then((t) => {
         task = t;
@@ -89,7 +86,6 @@ export async function detectImageDetailed(
 ): Promise<DetectionResult> {
   await initLandmarker();
   if (!task) throw new Error('Landmarker not initialized');
-  console.log('[FaceMetric] Running detection...');
   const result = task.detect(image);
   const faceCount = result.faceLandmarks.length;
   if (faceCount === 0) throw new Error('NO_FACE');
@@ -100,7 +96,6 @@ export async function detectImageDetailed(
     blendshapes[c.categoryName] = c.score;
     blendshapeCategories.push({ categoryName: c.categoryName, score: c.score });
   }
-  console.log('[FaceMetric] Analysis complete');
   return {
     landmarks: result.faceLandmarks[0],
     matrix: result.facialTransformationMatrixes?.[0]?.data ?? null,

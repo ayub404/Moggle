@@ -24,6 +24,11 @@ export async function getScans(): Promise<ScanResult[]> {
   return await db.getAll(STORE);
 }
 
+export async function deleteScan(id: string): Promise<void> {
+  const db = await dbPromise;
+  await db.delete(STORE, id);
+}
+
 export async function deleteAllScans(): Promise<void> {
   const db = await dbPromise;
   const tx = db.transaction(STORE, 'readwrite');

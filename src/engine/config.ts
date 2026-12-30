@@ -22,10 +22,10 @@ export interface MetricConfig {
 
 export const PILLARS: Record<PillarId, { label: string; weight: number }> = {
   eyes: { label: 'Eyes', weight: 0.2 },
-  jawline: { label: 'Jawline & Lips', weight: 0.2 },
-  cheeks: { label: 'Cheeks / Midface', weight: 0.2 },
+  jawline: { label: 'Jawline', weight: 0.2 },
+  cheeks: { label: 'Cheekbones', weight: 0.2 },
   symmetry: { label: 'Symmetry', weight: 0.2 },
-  presentation: { label: 'Presentation', weight: 0.2 },
+  presentation: { label: 'Skin', weight: 0.2 },
 };
 
 export const METRICS: Record<MetricId, MetricConfig> = {

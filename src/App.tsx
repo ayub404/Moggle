@@ -13,7 +13,7 @@ import { getCurrentUser, logout, type AuthUser } from './services/auth';
 import { getProfile, type UserProfile } from './services/profile';
 import { backend } from './services/backend';
 import { computeStreak, dateKey, getDayRecord, getPlan, setHabitDone, type DayRecord, type RoutinePlan } from './services/routine';
-import { checkForUpdate, type VersionInfo } from './services/version';
+import { APP_VERSION, checkForUpdate, type VersionInfo } from './services/version';
 import type { ScanResult } from './scan';
 
 export type Screen = 'home' | 'capture' | 'rating' | 'breakdown' | 'routine' | 'progress' | 'profile';
@@ -37,10 +37,12 @@ export default function App() {
         getPlan(),
         getDayRecord(dateKey()),
       ]);
-      setLatestScan(scans.length > 0 ? scans[scans.length - 1] : null);
+      const ordered = [...scans].sort((a, b) => a.createdAt - b.createdAt);
+      setLatestScan(ordered.length > 0 ? ordered[ordered.length - 1] : null);
       setStreak(s);
       setPlan(p);
       setToday(d);
+      setProfile(getProfile());
     } catch {
       // Local storage unavailable; keep empty state.
     }
@@ -48,8 +50,16 @@ export default function App() {
 
   useEffect(() => {
     refreshLocal();
-    checkForUpdate('1.1.0').then(setUpdateInfo);
+    checkForUpdate(APP_VERSION).then(setUpdateInfo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const navigate = (next: Screen) => {
+    setScreen(next);
+    if (next === 'home' || next === 'routine' || next === 'progress') {
+      void refreshLocal();
+    }
+  };
 
   if (!user) {
     return (
@@ -59,26 +69,44 @@ export default function App() {
           setProfile(getProfile());
           setScan(null);
           setScreen('home');
+          void refreshLocal();
         }}
       />
     );
   }
 
   if (!profile.onboardingComplete) {
-    return <OnboardingScreen onComplete={() => { setProfile(getProfile()); setScreen('home'); }} />;
+    return (
+      <OnboardingScreen
+        onComplete={() => {
+          setProfile(getProfile());
+          setScreen('home');
+          void refreshLocal();
+        }}
+      />
+    );
   }
 
   const handleLogout = async () => {
     await logout();
     setScan(null);
+    setLatestScan(null);
+    setStreak(0);
+    setPlan(null);
+    setToday({ date: dateKey(), done: {} });
+    setProfile(getProfile());
     setScreen('home');
     setUser(null);
   };
 
   const toggleHabit = async (id: string) => {
-    const next = await setHabitDone(dateKey(), id, !today.done[id]);
-    setToday(next);
-    setStreak(await computeStreak());
+    try {
+      const next = await setHabitDone(dateKey(), id, !today.done[id]);
+      setToday(next);
+      setStreak(await computeStreak());
+    } catch {
+      // Keep the last persisted state if local storage is unavailable.
+    }
   };
 
   return (
@@ -104,7 +132,7 @@ export default function App() {
       <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-2">
         {screen === 'home' && (
           <HomeScreen
-            go={setScreen}
+            go={navigate}
             profile={profile}
             updateInfo={updateInfo}
             latestScan={latestScan}
@@ -119,31 +147,51 @@ export default function App() {
             onCapture={(r) => {
               setScan(r);
               setScreen('rating');
-              refreshLocal();
+              void refreshLocal();
             }}
+            onClose={() => navigate('home')}
           />
         )}
         {screen === 'rating' && scan && (
           <ResultsView
             scan={scan}
             profile={profile}
+            onBack={() => navigate('home')}
             onReset={() => setScreen('capture')}
             onBreakdown={() => setScreen('breakdown')}
           />
         )}
-        {screen === 'breakdown' && scan && <BreakdownScreen metrics={scan.metrics} />}
-        {screen === 'routine' && <RoutineScreen profile={profile} />}
-        {screen === 'progress' && <ProgressScreen />}
+        {screen === 'breakdown' && scan && (
+          <BreakdownScreen metrics={scan.metrics} onBack={() => setScreen('rating')} />
+        )}
+        {screen === 'routine' && (
+          <RoutineScreen
+            profile={profile}
+            onChanged={() => void refreshLocal()}
+            onStartScan={() => navigate('capture')}
+          />
+        )}
+        {screen === 'progress' && (
+          <ProgressScreen
+            onOpenScan={(r) => {
+              setScan(r);
+              setScreen('rating');
+            }}
+            onScansChanged={refreshLocal}
+            onStartScan={() => navigate('capture')}
+          />
+        )}
         {screen === 'profile' && (
           <ProfileScreen
             onLogout={handleLogout}
             updateInfo={updateInfo}
             onUpdateFound={setUpdateInfo}
+            onProfileChanged={setProfile}
           />
         )}
       </main>
 
-      <BottomNav active={screen} go={setScreen} />
+      <BottomNav active={screen} go={navigate} />
     </div>
   );
 }

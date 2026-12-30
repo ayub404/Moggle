@@ -16,3 +16,21 @@ export function savePreferences(prefs: Record<string, unknown>): void {
     // ignore
   }
 }
+
+/** Hidden scoring-accuracy pass (mirror TTA). Enabled by default; no camera mirroring. */
+export function getMirrorTta(): boolean {
+  const prefs = loadPreferences();
+  return prefs.mirrorTta !== false;
+}
+
+export function setMirrorTta(enabled: boolean): void {
+  savePreferences({ ...loadPreferences(), mirrorTta: enabled });
+}
+
+export function clearPreferences(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // ignore
+  }
+}

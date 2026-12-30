@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { authService, AuthError, type AuthUser } from '../services/auth';
 
 type Mode = 'login' | 'signup';
-type BusyAction = 'submit' | 'google' | 'guest' | null;
+type BusyAction = 'submit' | 'guest' | null;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 6;
@@ -56,13 +56,13 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
   }
 
   const inputCls = (invalid: boolean) =>
-    `w-full rounded-xl border bg-[#162038] px-4 py-3.5 text-base text-[#F8FAFC] placeholder:text-[#8B9BB4] outline-none focus:border-[#A78BFA] ${
+    `w-full rounded-xl border bg-[#162038] px-4 py-3.5 text-base text-[#F8FAFC] placeholder:text-[#8B9BB4] outline-none transition-colors focus:border-[#A78BFA] ${
       invalid ? 'border-[#FB7185]' : 'border-[rgba(148,163,184,0.12)]'
     }`;
 
   const tabCls = (active: boolean) =>
-    `flex-1 rounded-lg px-4 py-2.5 text-sm font-bold ${
-      active ? 'bg-[#7C3AED]/20 text-[#A78BFA]' : 'text-[#8B9BB4]'
+    `flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition-colors ${
+      active ? 'bg-[#7C3AED]/25 text-[#EDE9FE] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]' : 'text-[#8B9BB4] hover:text-[#CBD5E1]'
     }`;
 
   return (
@@ -74,16 +74,19 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
       }}
     >
       {/* Brand */}
-      <div className="pt-4 text-center">
-        <div className="text-[11px] font-semibold uppercase tracking-widest text-[#C4B5FD]">Moggle</div>
-        <h1 className="mt-2 text-3xl font-extrabold text-[#F8FAFC]">Your face, measured locally.</h1>
-        <p className="mt-2 text-sm text-[#CBD5E1]/70">
+      <div className="moggle-enter pt-4 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#A78BFA]/35 bg-gradient-to-br from-[#7C3AED] to-[#38BDF8] text-lg font-extrabold text-white shadow-[0_10px_28px_-10px_rgba(124,58,237,0.9)]">
+          M
+        </div>
+        <div className="mt-3 text-[11px] font-semibold uppercase tracking-widest text-[#C4B5FD]">Moggle</div>
+        <h1 className="mt-1.5 text-3xl font-extrabold leading-tight text-[#F8FAFC]">Your face, measured locally.</h1>
+        <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1]/75">
           {isSignup ? 'Create an account to save your scans on this device.' : 'Welcome back. Pick up right where you left off.'}
         </p>
       </div>
 
       {/* Mode toggle */}
-      <div className="mt-7 flex rounded-xl border border-line bg-surface p-1 shadow-card" role="tablist" aria-label="Log in or sign up">
+      <div className="mt-7 flex rounded-xl border border-[rgba(148,163,184,0.12)] bg-[#10172A] p-1 shadow-card" role="tablist" aria-label="Log in or sign up">
         <button type="button" role="tab" aria-selected={!isSignup} className={tabCls(!isSignup)} onClick={() => switchMode('login')}>
           Log In
         </button>
@@ -188,20 +191,14 @@ export default function AuthScreen({ onAuthenticated }: { onAuthenticated: (user
         <button
           type="button"
           disabled={isBusy}
-          onClick={() => void run('google', () => authService.loginWithGoogle())}
-          className="moggle-btn-secondary flex w-full items-center justify-center gap-3 px-6 py-3.5 font-semibold disabled:opacity-60"
-        >
-          <span className="text-lg font-extrabold" aria-hidden="true">G</span>
-          {busy === 'google' ? 'Please wait…' : 'Continue with Google'}
-        </button>
-        <button
-          type="button"
-          disabled={isBusy}
           onClick={() => void run('guest', () => authService.continueAsGuest())}
           className="moggle-btn-secondary w-full px-6 py-3.5 font-semibold disabled:opacity-60"
         >
           {busy === 'guest' ? 'Please wait…' : 'Continue as Guest'}
         </button>
+        <p className="text-center text-[11px] leading-relaxed text-[#8B9BB4]">
+          Guest mode keeps everything on this device. Create an account to keep a local login.
+        </p>
       </div>
 
       {/* Privacy note (exact wording) */}
