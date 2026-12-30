@@ -82,18 +82,21 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-soft">
+    <div className="moggle-atmosphere flex min-h-dvh flex-col">
       <header
-        className="border-b border-line bg-surface/95 px-4 py-3 backdrop-blur"
+        className="moggle-glass-bar px-4 py-3"
         style={{ paddingTop: 'max(env(safe-area-inset-top), 0.75rem)' }}
       >
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2">
-          <span className="text-lg font-extrabold tracking-tight text-navy">Moggle</span>
+          <span className="text-lg font-extrabold tracking-tight text-[#F8FAFC]">Moggle</span>
           <span
-            className="max-w-[130px] truncate rounded-full bg-purpleTint px-3 py-1 text-xs font-semibold text-purple"
+            className="max-w-[130px] truncate rounded-full border border-[#A78BFA]/35 bg-[#7C3AED]/20 px-3 py-1 text-xs font-semibold text-[#EDE9FE]"
             title={user.isGuest ? 'Guest session' : user.email ?? ''}
           >
-            {profile.name.trim() || (user.isGuest ? 'Guest' : user.displayName)}
+            {(() => {
+              const label = profile.name.trim() || (user.isGuest ? 'G' : user.displayName);
+              return label.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('') || 'M';
+            })()}
           </span>
         </div>
       </header>

@@ -1,12 +1,25 @@
-import { analyzeCanvasImage } from './quality';
-import { detectImageDetailed } from './landmarker';
-import { estimatePose, eyeLineRollDeg, normalizeRoll } from './pose';
-import { computeAllMetrics, toPixelSpace } from './scoring';
+/**
+ * Thin adapter from the calibrated V2 pipeline (scoreFace.ts) to the existing
+ * AnalysisSuccess / ScanResult / FaceMetrics interfaces consumed by
+ * CaptureScreen, ResultsView, Progress, and Routine.
+ * Keeps primaryDetection.landmarks (original un-mirrored pass) for canvas overlay.
+ */
+import { detectImageDetailed, type DetectionResult } from './landmarker';
+import { analyzeFacePipeline, type FullScoreReport } from './scoreFace';
+
+import type { StylingPreset } from './calibration';
 import { METRICS } from './config';
-import type { MetricId } from './types';
-import { computeSkinHeuristics } from './skinHeuristics';
 import { buildTips } from './coachRules';
-import type { FaceMetrics, Landmarks, PillarId, Pose, QualityReport } from './types';
+import type {
+  FaceMetrics,
+  Landmarks,
+  MetricId,
+  MetricResult,
+  PillarId,
+  Point3,
+  Pose,
+  QualityReport,
+} from './types';
 import type { SkinClarityResult } from './skinHeuristics';
 
 export interface AnalysisScores {
@@ -24,8 +37,9 @@ export interface AnalysisSuccess {
   skin: SkinClarityResult | null;
   tips: string[];
   confidence: number;
-  /** Non-medical quality/expression notes (e.g. pose, blink, low light). */
   warnings: string[];
+  /** Full calibrated V2 report available for minimal UI wiring. */
+  report: FullScoreReport;
 }
 
 export interface AnalysisError {
@@ -55,104 +69,200 @@ function toCanvas(image: HTMLImageElement | HTMLCanvasElement): HTMLCanvasElemen
   return canvas;
 }
 
-/** Single orchestrator: image -> landmarks -> pose -> roll/IPD normalization -> quality -> metrics -> skin -> tips. */
+/** Map V2 raw metric keys onto legacy MetricId slots for existing breakdown UI. */
+const RAW_TO_METRIC_ID: Partial<Record<MetricId, string>> = {
+  canthalTilt: 'canthal_tilt',
+  ear: 'eye_aspect_ratio',
+  ipdWidthRatio: 'ipd_to_bizygomatic',
+  intercanthalRatio: 'eye_spacing_esr',
+  eyebrowTilt: 'eye_symmetry',
+  lowerThirdRatio: 'lower_to_middle_third',
+  chinPhiltrumRatio: 'chin_to_philtrum',
+  bigonialBizygomatic: 'bigonial_to_bizygomatic',
+  fwr: 'fwhr',
+  midfaceCompactness: 'facial_index',
+  noseToIntercanthal: 'nose_to_intercanthal',
+  symmetryScore: 'structural_symmetry',
+  eyeHeightDelta: 'eye_symmetry',
+  midlineDrift: 'midline_collinearity',
+  mouthCornerSymmetry: 'soft_tissue_symmetry',
+  thirdsBalance: 'lower_to_middle_third',
+};
+
+function mapMetrics(report: FullScoreReport): FaceMetrics {
+  const results = {} as Record<MetricId, MetricResult>;
+  for (const id of Object.keys(METRICS) as MetricId[]) {
+    const cfg = METRICS[id];
+    const rawKey = RAW_TO_METRIC_ID[id];
+    const raw = rawKey ? report.rawMetrics[rawKey] : undefined;
+    results[id] = {
+      id,
+      raw: typeof raw === 'number' && Number.isFinite(raw) ? raw : null,
+      score: typeof raw === 'number' && Number.isFinite(raw)
+        ? Math.round(report.pillars.eyes.score) // placeholder replaced below via calibrated helper
+        : null,
+      unit: cfg.unit,
+      idealRange: cfg.idealMin !== null && cfg.idealMax !== null ? [cfg.idealMin, cfg.idealMax] : null,
+      sigma: cfg.sigma,
+      formula: cfg.formula,
+      explanation: cfg.explanation,
+      source: cfg.source,
+      confidence: typeof raw === 'number' && Number.isFinite(raw) ? 'high' : 'unavailable',
+      reason: typeof raw === 'number' && Number.isFinite(raw) ? undefined : 'Landmarks missing or invalid',
+    };
+  }
+  // Populate exact calibrated scores from the V2 report's per-metric results.
+  const allV2 = Object.values(report.pillars).flatMap((p) => p.metrics);
+  for (const id of Object.keys(METRICS) as MetricId[]) {
+    const rawKey = RAW_TO_METRIC_ID[id];
+    if (!rawKey) continue;
+    const match = allV2.find((m) => m.key === rawKey);
+    if (match && results[id].raw !== null) {
+      results[id].score = match.score;
+      results[id].idealRange = [match.mu - match.sigmaNeg, match.mu + match.sigmaPos];
+      results[id].sigma = (match.sigmaNeg + match.sigmaPos) / 2;
+      results[id].source = match.confidenceNote ? 'CIELAB (lighting-sensitive)' : results[id].source;
+    }
+  }
+  const pillars: Record<PillarId, number | null> = {
+    eyes: report.pillars.eyes.score,
+    jawline: report.pillars.jawline.score,
+    cheeks: report.pillars.cheekbones.score,
+    symmetry: report.pillars.symmetry.score,
+    presentation: report.pillars.skin.score,
+  };
+  const q = report.quality;
+  const pose: Pose = {
+    yawDeg: report.poseDeg.yaw,
+    pitchDeg: report.poseDeg.pitch,
+    rollDeg: report.poseDeg.roll,
+    quality: q.poseWarnings.length === 0 ? 'good' : q.poseWarnings.some((w) => w.includes('turned')) ? 'turned' : 'tilted',
+    fromMatrix: true,
+  };
+  const quality: QualityReport = {
+    meanLuma: 0,
+    shadowDelta: 0,
+    laplacianVariance: q.sharpnessVar,
+    sLum: q.lightingScore,
+    sSym: 1,
+    sFocus: q.sharpnessScore,
+    scanConfidence: Math.round(report.confidence * 100),
+    visibility: 1,
+    calibratedConfidence: report.confidence,
+    poseScore: q.poseScore,
+    expressionScore: q.expressionScore,
+    lightingScore: q.lightingScore,
+    sharpnessScore: q.sharpnessScore,
+    perspectiveScore: q.perspectiveScore,
+    uncertaintyPts: report.uncertaintyPts,
+    lowConfidence: report.lowConfidence,
+    blendshapesUsed: q.blendshapesUsed,
+    poseSource: 'matrix',
+  };
+  return {
+    results,
+    pillars,
+    overall: report.overall,
+    potential: report.potential10,
+    pose,
+    quality,
+    durationMs: 0,
+  };
+}
+
+function mapSkin(report: FullScoreReport): SkinClarityResult | null {
+  const s = report.skinRaw;
+  if (!s) return null;
+  return {
+    sigmaL: s.texture,
+    sigmaA: s.unevenness,
+    sigmaB: s.blemishes,
+    evennessScore: Math.max(0, Math.min(100, 100 * (1 - s.unevenness))),
+    specularFraction: s.blemishes,
+    undereyeDarkness: s.underEye * s.cheekLightMean,
+  };
+}
+
+/** Single orchestrator using the V2 calibrated pipeline. */
 export async function analyzeFace(
   image: HTMLImageElement | HTMLCanvasElement,
+  options?: { enableMirrorTta?: boolean; preset?: StylingPreset; extraImages?: Array<HTMLImageElement | HTMLCanvasElement> },
 ): Promise<AnalysisResult> {
-  const size = imageSize(image);
-  if (!size) return { code: 'UNREADABLE', message: 'Unreadable image' };
-  const { width: W, height: H } = size;
+  if (!imageSize(image)) return { code: 'UNREADABLE', message: 'Unreadable image' };
+  const canvas = toCanvas(image);
+  const canvases = [canvas, ...(options?.extraImages ?? []).map((im) => toCanvas(im))];
 
-  // 1. Detect 478 3D landmarks, 4x4 pose matrix, and 52 blendshapes.
-  let detection;
+  const detectSingleFace = async (c: HTMLCanvasElement) => {
+    try {
+      const det = await detectImageDetailed(c);
+      return {
+        landmarks: det.landmarks as Point3[],
+        blendshapes: det.blendshapeCategories,
+        transformationMatrix4x4: det.matrix ?? undefined,
+      };
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (msg === 'NO_FACE' || msg === 'MULTIPLE_FACES') return null;
+      throw e;
+    }
+  };
+
+  let primaryDetection: DetectionResult | null = null;
+  let report: FullScoreReport;
   try {
-    detection = await detectImageDetailed(image);
+    const result = await analyzeFacePipeline({
+      canvases,
+      detectSingleFace,
+      enableMirrorTta: options?.enableMirrorTta ?? true,
+      preset: options?.preset ?? 'neutral',
+    });
+    report = result.report;
+    primaryDetection = {
+      landmarks: result.primaryDetection.landmarks as unknown as DetectionResult['landmarks'],
+      matrix: (result.primaryDetection.transformationMatrix4x4 as number[] | undefined) ?? null,
+      blendshapes: {},
+      blendshapeCategories: result.primaryDetection.blendshapes ?? [],
+      faceCount: 1,
+    };
   } catch (e) {
-    const msg = (e as Error).message;
-    if (msg === 'NO_FACE') return { code: 'NO_FACE', message: 'No face detected' };
-    if (msg === 'MULTIPLE_FACES') {
-      return { code: 'MULTIPLE_FACES', message: 'Multiple faces detected — use a photo with one clear face' };
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/No single clear face|Could not detect a clear face/.test(msg)) {
+      return { code: 'NO_FACE', message: 'No face detected' };
     }
     return { code: 'MODEL_ERROR', message: `Model error: ${msg}` };
   }
 
-  // Convert to pixel space FIRST so roll and all geometry use isotropic units.
-  const rawPixels: Landmarks = toPixelSpace(
-    detection.landmarks.map((l) => ({ x: l.x, y: l.y, z: l.z })),
-    W,
-    H,
-  );
-  const eyeRoll = eyeLineRollDeg(rawPixels);
-  const alignedPixels = eyeRoll !== null ? normalizeRoll(rawPixels, eyeRoll) : rawPixels;
-  // Store normalized (roll-aligned) landmarks for the canvas overlay.
-  const landmarks: Landmarks = alignedPixels.map((p) => ({ x: p.x / W, y: p.y / H, z: p.z / W }));
-  const pose = estimatePose(alignedPixels, detection.matrix);
+  // Debug table for calibration verification.
+  console.table(Object.values(report.pillars).flatMap((p) => p.metrics).map((m) => ({
+    key: m.key, raw: m.rawValue, mu: m.mu, sigmaNeg: m.sigmaNeg, sigmaPos: m.sigmaPos, d: m.d, score: m.score,
+  })));
 
-  // 2. Image quality from the offscreen canvas (luminance, L/R balance, Laplacian variance).
-  let quality: QualityReport;
-  try {
-    quality = await analyzeCanvasImage(image, landmarks);
-  } catch (e) {
-    return { code: 'UNREADABLE', message: `Unreadable image: ${String(e)}` };
+  const metrics = mapMetrics(report);
+  const skin = mapSkin(report);
+  const warnings = [...report.expressionWarnings, ...report.poseWarnings, ...report.lightingWarnings];
+  if (report.lowConfidence && !warnings.includes('Retake recommended for reliable score')) {
+    warnings.push('Retake recommended for reliable score');
   }
+  const confidence = Math.round(report.confidence * 100);
+  const landmarks: Landmarks = (primaryDetection?.landmarks ?? []).map((l) => ({ x: l.x, y: l.y, z: l.z }));
 
-  // 3. Skin / presentation features (CIELAB, non-medical).
-  let skin: SkinClarityResult | null = null;
-  try {
-    const canvas = toCanvas(image);
-    skin = computeSkinHeuristics(canvas, landmarks);
-  } catch {
-    skin = null;
-  }
-
-  // 4. Metrics and 5-pillar aggregation (pixel-space geometry).
-  const metrics = computeAllMetrics(landmarks, W, H, quality, skin?.evennessScore ?? null);
-
-  console.table((Object.keys(METRICS) as MetricId[]).map((id) => {
-    const result = metrics.results[id];
-    const cfg = METRICS[id];
-    const mu = cfg.idealMin !== null && cfg.idealMax !== null ? (cfg.idealMin + cfg.idealMax) / 2 : null;
-    const z = result.raw !== null && mu !== null && cfg.sigma !== null ? (result.raw - mu) / cfg.sigma : null;
-    return { metric: id, raw: result.raw, mu, sigma: cfg.sigma, z, score: result.score };
-  }));
-
-  // 5. Expression / quality notes (never silently downgrade).
-  const warnings: string[] = [];
-  if (pose && pose.quality !== 'good') {
-    warnings.push(`Head pose is ${pose.quality} (yaw ${pose.yawDeg.toFixed(1)}°, pitch ${pose.pitchDeg.toFixed(1)}°) — retake facing straight ahead for more reliable ratios.`);
-  }
-  const blinkL = detection.blendshapes.eyeBlinkLeft ?? 0;
-  const blinkR = detection.blendshapes.eyeBlinkRight ?? 0;
-  const jawOpen = detection.blendshapes.jawOpen ?? 0;
-  if (blinkL > 0.5 || blinkR > 0.5 || (metrics.results.ear.raw ?? 1) < 0.15) {
-    warnings.push('Eyes appear partially closed — eye-area metrics may be less reliable.');
-  }
-  if (jawOpen > 0.6) {
-    warnings.push('Mouth appears open — lower-face metrics may be less reliable.');
-  }
-  if (quality.sFocus < 0.1) {
-    warnings.push('Image appears blurry (low Laplacian variance) — retake in sharper focus.');
-  }
-  if (quality.scanConfidence < 50) {
-    warnings.push('Low scan confidence — improve lighting and framing, then rescan.');
-  }
-
-  const tips = buildTips(metrics);
-  console.log('[FaceMetric] Analysis complete', { confidence: quality.scanConfidence, overall: metrics.overall });
+  console.log('[Moggle] Analysis complete', {
+    confidence,
+    uncertaintyPts: report.uncertaintyPts,
+    overall: report.overall,
+    ttaApplied: report.ttaApplied,
+  });
 
   return {
     landmarks,
-    pose,
-    quality,
+    pose: metrics.pose,
+    quality: metrics.quality!,
     metrics,
-    scores: {
-      pillars: metrics.pillars,
-      overall: metrics.overall,
-      potential: metrics.potential,
-    },
+    scores: { pillars: metrics.pillars, overall: metrics.overall, potential: metrics.potential },
     skin,
-    tips,
-    confidence: quality.scanConfidence,
+    tips: buildTips(metrics),
+    confidence,
     warnings,
+    report,
   };
 }

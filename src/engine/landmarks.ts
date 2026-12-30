@@ -1,7 +1,10 @@
 /**
  * MediaPipe 478-landmark index constants.
  * Indices and left/right roles follow the deterministic facial-geometry research
- * spec (selfie convention; mirror is not applied). 468 mesh + 10 iris points.
+ * spec (viewer-left = person's right; mirror is not applied). 468 mesh + 10 iris.
+ * Verified: viewer-left outer 33 / inner 133 / upper 159 / lower 145 / iris 468;
+ * viewer-right outer 263 / inner 362 / upper 386 / lower 374 / iris 473;
+ * gonion 172 & 397 lie on FACE_LANDMARKS_FACE_OVAL.
  */
 
 export const IDX = {
@@ -9,11 +12,11 @@ export const IDX = {
   LEFT_EYE_OUTER: 33,
   LEFT_EYE_INNER: 133,
   LEFT_EYE_UPPER: 159,
-  LEFT_EYE_LOWER: 153,
+  LEFT_EYE_LOWER: 145,
   RIGHT_EYE_OUTER: 263,
   RIGHT_EYE_INNER: 362,
   RIGHT_EYE_UPPER: 386,
-  RIGHT_EYE_LOWER: 373,
+  RIGHT_EYE_LOWER: 374,
   LEFT_IRIS_CENTER: 468,
   RIGHT_IRIS_CENTER: 473,
 
@@ -27,16 +30,23 @@ export const IDX = {
   GLABELLA: 9,
   FOREHEAD_TOP: 10,
 
-  // Nose
-  NOSE_TIP: 4,
+  // Midline / nose (verified against MediaPipe FaceLandmarker topology)
+  NASION: 168,
+  NOSE_BRIDGE: 6,
+  NOSE_TIP: 1,
+  NOSE_TIP_FORWARD: 4,
   ALAR_LEFT: 129,
   ALAR_RIGHT: 358,
   SUBNASALE: 2,
 
   // Philtrum / mouth
+  LIPRALE_SUPERIUS: 0,
   PHILTRUM_TOP: 13,
+  STOMION_UPPER: 13,
+  STOMION_LOWER: 14,
   LIP_TOP: 13,
   LIP_BOTTOM: 14,
+  LIPRALE_INFERIUS: 17,
   MOUTH_LEFT: 61,
   MOUTH_RIGHT: 291,
   LIPS_CENTER: 0,

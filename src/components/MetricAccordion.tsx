@@ -20,10 +20,10 @@ export default function MetricAccordion({
   const cfg = METRICS[metric];
   const scored = cfg.sigma !== null && cfg.idealMin !== null && cfg.idealMax !== null;
   return (
-    <div className="rounded-xl border border-line bg-soft p-4">
+    <div className="moggle-card-nested rounded-xl border p-4">
       <button onClick={onToggle} className="flex w-full items-center justify-between text-left">
-        <span className="text-sm font-semibold text-navy">{metric.replace(/([A-Z])/g, ' $1').toLowerCase()}</span>
-        <span className="text-purple">{open ? '−' : '+'}</span>
+        <span className="text-sm font-semibold text-[#F8FAFC]">{metric.replace(/([A-Z])/g, ' $1').toLowerCase()}</span>
+        <span className="text-[#A78BFA]">{open ? '−' : '+'}</span>
       </button>
       {open && (
         <div className="mt-3 space-y-2 text-xs leading-relaxed text-slateDark">

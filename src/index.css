@@ -3,59 +3,167 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --bg-canvas: #070b14;
+  --bg-surface-1: #10172a;
+  --bg-surface-2: #162038;
+  --bg-disclaimer: #0d1426;
+  --border-subtle: rgba(148, 163, 184, 0.12);
+  --border-nested: rgba(148, 163, 184, 0.10);
+  --border-hero: rgba(167, 139, 250, 0.34);
+  --text-primary: #f8fafc;
+  --text-body: #cbd5e1;
+  --text-muted: #8b9bb4;
+  --brand-iris: #a78bfa;
+  --brand-violet: #7c3aed;
+  --brand-lavender: #c4b5fd;
+  --accent-cyan: #38bdf8;
+  --status-good: #34d399;
+  --status-good-bg: rgba(16, 185, 129, 0.14);
+  --status-warn: #fbbf24;
+  --status-warn-bg: rgba(245, 158, 11, 0.14);
+  --status-alert: #fb7185;
+  --status-alert-bg: rgba(244, 63, 94, 0.14);
 }
 
-body {
-  @apply bg-soft text-navy antialiased;
-  transition: background-color 200ms ease, color 200ms ease;
-}
-
+html,
+body,
 #root {
-  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  min-height: 100%;
+  font-variant-numeric: tabular-nums;
 }
 
 canvas {
   touch-action: none;
 }
 
-@layer components {
-  .card {
-    @apply rounded-2xl border border-line bg-surface shadow-card;
-  }
-  .hero-gradient {
-    background: linear-gradient(135deg, #0F172A 0%, #1E1B4B 55%, #6D28D9 100%);
-  }
-  .pill {
-    @apply inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold;
-  }
-  .btn-primary {
-    @apply rounded-2xl bg-purpleBright px-6 py-4 text-base font-bold text-white shadow-hero transition active:scale-[0.99];
-  }
-  .btn-outline {
-    @apply rounded-2xl border border-line bg-surface px-5 py-3.5 text-sm font-semibold text-navy transition hover:border-purpleGlow active:scale-[0.99];
-  }
-  .input-field {
-    @apply w-full rounded-xl border border-line bg-soft px-4 py-3 text-sm text-navy outline-none transition focus:border-purpleBright focus:bg-surface;
-  }
-  .slide-in {
-    animation: slideIn 260ms ease both;
-  }
-  .shimmer {
-    background: linear-gradient(90deg, #F3F0FF 25%, #EDE9FE 50%, #F3F0FF 75%);
-    background-size: 200% 100%;
-    animation: shimmer 1.4s linear infinite;
-  }
+.moggle-atmosphere {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(ellipse 85% 42% at 50% -12%, rgba(124, 58, 237, 0.24), rgba(30, 58, 138, 0.14) 48%, transparent 78%),
+    radial-gradient(circle at 92% 86%, rgba(56, 189, 248, 0.08), transparent 45%);
+  background-attachment: fixed;
 }
 
-@keyframes slideIn {
-  from { opacity: 0; transform: translateX(14px); }
-  to { opacity: 1; transform: translateX(0); }
+.moggle-card {
+  background: var(--bg-surface-1);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px -16px rgba(0, 0, 0, 0.55);
 }
 
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+.moggle-card-nested {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-nested);
+}
+
+.moggle-hero {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.14), transparent 42%),
+    linear-gradient(135deg, #1e1b4b 0%, #2e2a7a 50%, #5b21b6 100%);
+  border: 1px solid var(--border-hero);
+  box-shadow: 0 20px 48px -14px rgba(109, 40, 217, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.moggle-glass-bar {
+  background: rgba(7, 11, 20, 0.80);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border-subtle);
+}
+
+.moggle-btn-primary {
+  background: #ffffff;
+  color: #0b1120;
+  font-weight: 600;
+  border-radius: 9999px;
+  box-shadow: 0 6px 20px rgba(255, 255, 255, 0.16);
+}
+.moggle-btn-primary:hover {
+  background: #eef2ff;
+}
+
+.moggle-btn-secondary {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f1f5f9;
+  border-radius: 9999px;
+}
+
+.moggle-score-gradient {
+  background: linear-gradient(90deg, #c4b5fd 0%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Existing component utility classes remapped to the Midnight Navy & Electric Iris tokens */
+.card {
+  @apply moggle-card rounded-2xl;
+}
+.hero-gradient {
+  @apply moggle-hero;
+}
+.pill {
+  @apply inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold;
+}
+.btn-primary {
+  @apply moggle-btn-primary px-6 py-4 text-base;
+}
+.btn-outline {
+  @apply moggle-btn-secondary px-5 py-3.5 text-sm font-semibold;
+}
+.input-field {
+  @apply w-full rounded-xl px-4 py-3 text-sm outline-none;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+.input-field::placeholder { color: var(--text-muted); }
+.input-field:focus { border-color: var(--brand-iris); }
+.slide-in { animation: none; }
+.shimmer {
+  background: linear-gradient(90deg, var(--bg-surface-1) 25%, var(--bg-surface-2) 50%, var(--bg-surface-1) 75%);
+  background-size: 200% 100%;
+}
+
+/* Tasteful Results micro-interactions (camera is intentionally excluded) */
+@keyframes moggleFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes moggleBarFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes moggleMarkerPop {
+  from { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+.moggle-enter { animation: moggleFadeUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.moggle-delay-1 { animation-delay: 70ms; }
+.moggle-delay-2 { animation-delay: 140ms; }
+.moggle-delay-3 { animation-delay: 210ms; }
+.moggle-bar-fill {
+  transform-origin: left;
+  animation: moggleBarFill 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.moggle-range-marker {
+  animation: moggleMarkerPop 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.moggle-ring-progress {
+  transition: stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .moggle-enter,
+  .moggle-delay-1,
+  .moggle-delay-2,
+  .moggle-delay-3,
+  .moggle-bar-fill,
+  .moggle-range-marker,
+  .moggle-ring-progress {
+    animation: none !important;
+    transition: none !important;
+  }
+  .moggle-range-marker { transform: translateX(-50%); }
 }

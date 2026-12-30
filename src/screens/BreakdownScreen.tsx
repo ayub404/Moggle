@@ -7,7 +7,7 @@ export default function BreakdownScreen({ metrics }: { metrics: FaceMetrics }) {
   const [openId, setOpenId] = useState<MetricId | null>(null);
   return (
     <div className="space-y-3 pt-2 pb-28">
-      <h1 className="text-2xl font-extrabold text-navy">Formulas &amp; breakdown</h1>
+      <h1 className="text-2xl font-extrabold text-[#F8FAFC]">Formulas &amp; breakdown</h1>
       {(Object.keys(METRICS) as MetricId[]).map((id) => (
         <MetricAccordion
           key={id}

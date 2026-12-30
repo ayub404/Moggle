@@ -63,12 +63,12 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound }: {
   return (
     <div className="space-y-5 pt-2 pb-28">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold text-navy">Profile &amp; Settings</h1>
+        <h1 className="text-2xl font-extrabold text-[#F8FAFC]">Profile &amp; Settings</h1>
         {saved && <span className="pill bg-emerald/15 text-emerald">Saved</span>}
       </div>
 
       <section className="card space-y-4 p-5">
-        <h2 className="text-base font-bold text-navy">About you</h2>
+        <h2 className="text-base font-bold text-[#F8FAFC]">About you</h2>
         <div>
           <label className="mb-1 block text-xs font-semibold text-slateDark">Name or nickname</label>
           <input className="input-field" value={profile.name} onChange={(e) => patch({ name: e.target.value })} />
@@ -95,7 +95,7 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound }: {
                 patch({ heightCm: hUnit === 'cm' ? (e.target.value ? n : null) : (e.target.value ? n * 30.48 + ((profile.heightCm ?? 0) % 30.48) : null) });
               }}
             />
-            <button type="button" onClick={() => setHUnit(hUnit === 'cm' ? 'ftin' : 'cm')} className="mt-1 text-xs font-semibold text-purple">Switch to {hUnit === 'cm' ? 'ft' : 'cm'}</button>
+            <button type="button" onClick={() => setHUnit(hUnit === 'cm' ? 'ftin' : 'cm')} className="mt-1 text-xs font-semibold text-[#A78BFA]">Switch to {hUnit === 'cm' ? 'ft' : 'cm'}</button>
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slateDark">Weight ({wUnit})</label>
@@ -108,13 +108,13 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound }: {
                 patch({ weightKg: e.target.value ? (wUnit === 'kg' ? n : n * 0.45359237) : null });
               }}
             />
-            <button type="button" onClick={() => setWUnit(wUnit === 'kg' ? 'lb' : 'kg')} className="mt-1 text-xs font-semibold text-purple">Switch to {wUnit === 'kg' ? 'lb' : 'kg'}</button>
+            <button type="button" onClick={() => setWUnit(wUnit === 'kg' ? 'lb' : 'kg')} className="mt-1 text-xs font-semibold text-[#A78BFA]">Switch to {wUnit === 'kg' ? 'lb' : 'kg'}</button>
           </div>
         </div>
       </section>
 
       <section className="card space-y-4 p-5">
-        <h2 className="text-base font-bold text-navy">Preferences</h2>
+        <h2 className="text-base font-bold text-[#F8FAFC]">Preferences</h2>
         <div>
           <p className="mb-2 text-xs font-semibold text-slateDark">Goals</p>
           <div className="flex flex-wrap gap-2">
@@ -123,7 +123,7 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound }: {
                 key={g.id}
                 type="button"
                 onClick={() => patch({ goals: profile.goals.includes(g.id) ? profile.goals.filter((x) => x !== g.id) : [...profile.goals, g.id as GoalId] })}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${profile.goals.includes(g.id) ? 'border-purple bg-purple text-white' : 'border-line bg-soft text-slateDark'}`}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${profile.goals.includes(g.id) ? 'border-purple bg-purple text-white' : 'border-line bg-[#162038] text-slateDark'}`}
               >
                 {g.label}
               </button>
@@ -135,7 +135,7 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound }: {
           <div className="flex flex-wrap gap-2">
             {SKIN_TYPES.map((s) => (
               <button key={s} type="button" onClick={() => patch({ skinType: profile.skinType === s ? null : s as SkinType })}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${profile.skinType === s ? 'border-purple bg-purple text-white' : 'border-line bg-soft text-slateDark'}`}>
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${profile.skinType === s ? 'border-purple bg-purple text-white' : 'border-line bg-[#162038] text-slateDark'}`}>
                 {s}
               </button>
             ))}
@@ -146,7 +146,7 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound }: {
           <div className="grid grid-cols-3 gap-2">
             {STYLING_PRESETS.map((p) => (
               <button key={p} type="button" onClick={() => patch({ stylingPreset: p as StylingPreset })}
-                className={`rounded-xl border py-2 text-xs font-semibold ${profile.stylingPreset === p ? 'border-purple bg-purple text-white' : 'border-line bg-soft text-slateDark'}`}>
+                className={`rounded-xl border py-2 text-xs font-semibold ${profile.stylingPreset === p ? 'border-purple bg-purple text-white' : 'border-line bg-[#162038] text-slateDark'}`}>
                 {p}
               </button>
             ))}
@@ -157,14 +157,14 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound }: {
       <section className="card divide-y divide-line p-5">
         <div className="flex items-center justify-between pb-3">
           <div>
-            <p className="text-sm font-bold text-navy">App version</p>
+            <p className="text-sm font-bold text-[#F8FAFC]">App version</p>
             <p className="text-xs text-slateDark/60">{APP_VERSION} {updateInfo ? `• v${updateInfo.version} available` : '• up to date'}</p>
           </div>
           <button type="button" onClick={checkUpdates} disabled={checking} className="btn-outline py-2 text-xs">
             {checking ? 'Checking…' : 'Check for Updates'}
           </button>
         </div>
-        <button type="button" onClick={exportData} className="w-full py-3 text-left text-sm font-semibold text-navy">
+        <button type="button" onClick={exportData} className="w-full py-3 text-left text-sm font-semibold text-[#F8FAFC]">
           Export My Data (JSON)
         </button>
         {!confirmDelete ? (
@@ -180,11 +180,11 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound }: {
             </div>
           </div>
         )}
-        <button type="button" onClick={onLogout} className="w-full py-3 text-left text-sm font-semibold text-purple">Log Out</button>
+        <button type="button" onClick={onLogout} className="w-full py-3 text-left text-sm font-semibold text-[#A78BFA]">Log Out</button>
       </section>
 
       <section className="rounded-2xl border border-purpleGlow/25 bg-purpleTint/70 p-5">
-        <h2 className="text-sm font-bold text-indigoDeep">On-Device Privacy</h2>
+        <h2 className="text-sm font-bold text-[#C4B5FD]">On-Device Privacy</h2>
         <p className="mt-1.5 text-xs leading-relaxed text-slateDark/80">
           Every scan is processed locally with MediaPipe WebAssembly. Your photos, profile, habits, and history stay on this device in IndexedDB/localStorage and are never uploaded.
         </p>

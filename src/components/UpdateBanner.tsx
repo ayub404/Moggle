@@ -7,9 +7,9 @@ export default function UpdateBanner({ info }: { info: VersionInfo | null }) {
   return (
     <div className="flex items-start gap-3 rounded-2xl border border-purpleGlow/30 bg-purpleTint p-3.5 text-sm">
       <div className="flex-1">
-        <p className="font-bold text-indigoDeep">Update available — v{info.version}</p>
+        <p className="font-bold text-[#C4B5FD]">Update available — v{info.version}</p>
         {info.releaseNotes && <p className="mt-0.5 text-xs text-slateDark/75">{info.releaseNotes}</p>}
-        <a href={info.downloadUrl} target="_blank" rel="noreferrer" className="mt-1.5 inline-block text-xs font-bold text-purple underline">
+        <a href={info.downloadUrl} target="_blank" rel="noreferrer" className="mt-1.5 inline-block text-xs font-bold text-[#A78BFA] underline">
           View release &amp; download APK
         </a>
       </div>

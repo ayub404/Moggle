@@ -82,17 +82,17 @@ export default function OnboardingScreen({ onComplete }: { onComplete: () => voi
 
   return (
     <div
-      className="flex min-h-dvh flex-col bg-soft px-6"
+      className="flex min-h-dvh flex-col moggle-atmosphere px-6"
       style={{ paddingTop: 'max(env(safe-area-inset-top), 1.5rem)', paddingBottom: 'max(env(safe-area-inset-bottom), 1.5rem)' }}
     >
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <div className="mb-6">
-          <div className="mb-3 flex items-center justify-between text-xs font-semibold text-purple">
+          <div className="mb-3 flex items-center justify-between text-xs font-semibold text-[#A78BFA]">
             <span>STEP {step + 1} OF {STEPS.length}</span>
             <span>{STEPS[step]}</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-purpleTint">
-            <div className="h-full rounded-full bg-purpleBright transition-all duration-300" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-purpleBright " style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
           </div>
         </div>
 
@@ -100,7 +100,7 @@ export default function OnboardingScreen({ onComplete }: { onComplete: () => voi
           {step === 0 && (
             <>
               <div>
-                <h1 className="text-3xl font-extrabold text-navy">Welcome to Moggle</h1>
+                <h1 className="text-3xl font-extrabold text-[#F8FAFC]">Welcome to Moggle</h1>
                 <p className="mt-2 text-sm text-slateDark/70">A few basics so your report uses the right tone and context. Editable anytime in Profile.</p>
               </div>
               <div>
@@ -111,7 +111,7 @@ export default function OnboardingScreen({ onComplete }: { onComplete: () => voi
                 <label className="mb-1 block text-xs font-semibold text-slateDark" htmlFor="ob-age">Age</label>
                 <input id="ob-age" type="number" min={13} max={99} inputMode="numeric" className="input-field" value={age} onChange={(e) => setAge(e.target.value)} placeholder="e.g. 24" />
                 {isMinor && (
-                  <p className="mt-2 rounded-xl border border-amber/30 bg-amber/10 p-3 text-xs text-navy">
+                  <p className="mt-2 rounded-xl border border-amber/30 bg-amber/10 p-3 text-xs text-[#F8FAFC]">
                     Because you are under 18, all tips and explanations use gentle, age-appropriate wellness language only — no harsh ratings or weight/diet guidance.
                   </p>
                 )}
@@ -122,7 +122,7 @@ export default function OnboardingScreen({ onComplete }: { onComplete: () => voi
           {step === 1 && (
             <>
               <div>
-                <h1 className="text-3xl font-extrabold text-navy">Body metrics</h1>
+                <h1 className="text-3xl font-extrabold text-[#F8FAFC]">Body metrics</h1>
                 <p className="mt-2 text-sm text-slateDark/70">Optional context for neutral posture, hydration, and sleep guidance. Never used for weight targets.</p>
               </div>
               <div>
@@ -146,14 +146,14 @@ export default function OnboardingScreen({ onComplete }: { onComplete: () => voi
                 </div>
                 <input className="input-field" type="number" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="Optional" />
               </div>
-              <p className="rounded-xl bg-purpleTint/60 p-3 text-xs text-purple">You can leave these blank — they are used only for general wellness context, never for appearance scoring.</p>
+              <p className="rounded-xl bg-purpleTint/60 p-3 text-xs text-[#A78BFA]">You can leave these blank — they are used only for general wellness context, never for appearance scoring.</p>
             </>
           )}
 
           {step === 2 && (
             <>
               <div>
-                <h1 className="text-3xl font-extrabold text-navy">Goals &amp; preferences</h1>
+                <h1 className="text-3xl font-extrabold text-[#F8FAFC]">Goals &amp; preferences</h1>
                 <p className="mt-2 text-sm text-slateDark/70">Choose what you want guidance on. Pick as many as you like.</p>
               </div>
               <div>
@@ -164,7 +164,7 @@ export default function OnboardingScreen({ onComplete }: { onComplete: () => voi
                       key={g.id}
                       type="button"
                       onClick={() => toggleGoal(g.id)}
-                      className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition ${goals.includes(g.id) ? 'border-purpleBright bg-purple text-white' : 'border-line bg-surface text-slateDark'}`}
+                      className={`rounded-full border px-3.5 py-2 text-xs font-semibold ${goals.includes(g.id) ? 'border-purpleBright bg-purple text-white' : 'border-line bg-surface text-slateDark'}`}
                     >
                       {g.label}
                     </button>
@@ -179,7 +179,7 @@ export default function OnboardingScreen({ onComplete }: { onComplete: () => voi
                       key={s}
                       type="button"
                       onClick={() => setSkinType(skinType === s ? null : s)}
-                      className={`rounded-full border px-3.5 py-2 text-xs font-semibold transition ${skinType === s ? 'border-purpleBright bg-purple text-white' : 'border-line bg-surface text-slateDark'}`}
+                      className={`rounded-full border px-3.5 py-2 text-xs font-semibold ${skinType === s ? 'border-purpleBright bg-purple text-white' : 'border-line bg-surface text-slateDark'}`}
                     >
                       {s}
                     </button>
@@ -194,7 +194,7 @@ export default function OnboardingScreen({ onComplete }: { onComplete: () => voi
                       key={p}
                       type="button"
                       onClick={() => setPreset(p)}
-                      className={`rounded-xl border py-2.5 text-xs font-semibold transition ${preset === p ? 'border-purpleBright bg-purple text-white' : 'border-line bg-surface text-slateDark'}`}
+                      className={`rounded-xl border py-2.5 text-xs font-semibold ${preset === p ? 'border-purpleBright bg-purple text-white' : 'border-line bg-surface text-slateDark'}`}
                     >
                       {p}
                     </button>

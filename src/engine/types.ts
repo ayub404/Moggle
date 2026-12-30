@@ -37,6 +37,18 @@ export interface QualityReport {
   scanConfidence: number;
   /** Fraction of the 478 landmarks with finite coordinates in [0, 1]. */
   visibility: number;
+  /** Calibrated 5-factor confidence multiplier [0.15, 1]. */
+  calibratedConfidence?: number;
+  poseScore?: number;
+  expressionScore?: number;
+  lightingScore?: number;
+  sharpnessScore?: number;
+  perspectiveScore?: number;
+  /** Honest error band in Overall points: round1((1 - confidence) * 14). */
+  uncertaintyPts?: number;
+  lowConfidence?: boolean;
+  blendshapesUsed?: boolean;
+  poseSource?: 'matrix' | 'basis';
 }
 
 export type MetricId =

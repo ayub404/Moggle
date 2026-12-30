@@ -22,7 +22,7 @@ export default function ProgressScreen() {
   if (scans.length === 0) {
     return (
       <div className="space-y-4 pt-2 pb-28">
-        <h1 className="text-2xl font-extrabold text-navy">Progress</h1>
+        <h1 className="text-2xl font-extrabold text-[#F8FAFC]">Progress</h1>
         <div className="card p-6 text-sm text-slateDark/70">Take your first scan to start tracking local geometry trends over time.</div>
       </div>
     );
@@ -35,12 +35,12 @@ export default function ProgressScreen() {
 
   return (
     <div className="space-y-5 pt-2 pb-28">
-      <h1 className="text-2xl font-extrabold text-navy">Progress</h1>
+      <h1 className="text-2xl font-extrabold text-[#F8FAFC]">Progress</h1>
       <p className="text-xs text-slateDark/60">Compare local scans taken in similar lighting for meaningful apples-to-apples trends.</p>
 
       {/* Before / After comparison slider */}
       <section className="card space-y-3 p-5">
-        <h2 className="text-base font-bold text-navy">Before / After comparison</h2>
+        <h2 className="text-base font-bold text-[#F8FAFC]">Before / After comparison</h2>
         <div className="grid grid-cols-2 gap-2">
           <label className="text-xs font-semibold text-slateDark">
             Before
@@ -57,12 +57,12 @@ export default function ProgressScreen() {
         </div>
 
         {before.imageDataUrl && after.imageDataUrl ? (
-          <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl border border-line bg-soft">
+          <div className="relative aspect-[3/4] w-full overflow-hidden moggle-card-nested rounded-xl border">
             <img src={before.imageDataUrl} alt="Before scan" className="absolute inset-0 h-full w-full object-contain" />
             <div className="absolute inset-0 overflow-hidden" style={{ clipPath: `inset(0 0 0 ${split}%)` }}>
               <img src={after.imageDataUrl} alt="After scan" className="absolute inset-0 h-full w-full object-contain" />
             </div>
-            <div className="absolute inset-y-0 w-0.5 bg-white shadow" style={{ left: `${split}%` }} />
+            <div className="absolute inset-y-0 w-0.5 bg-[#F8FAFC] shadow" style={{ left: `${split}%` }} />
             <input
               type="range"
               min={0}
@@ -70,20 +70,20 @@ export default function ProgressScreen() {
               value={split}
               onChange={(e) => setSplit(Number(e.target.value))}
               aria-label="Before and after divider"
-              className="absolute inset-x-0 bottom-2 mx-auto w-4/5 accent-purpleBright"
+              className="absolute inset-x-0 bottom-2 mx-auto w-4/5 accent-[#7C3AED]"
             />
           </div>
         ) : (
-          <p className="rounded-xl bg-soft p-4 text-xs text-slateDark/60">Photos are available only for scans captured on this device.</p>
+          <p className="moggle-card-nested rounded-xl p-4 text-xs text-slateDark/60">Photos are available only for scans captured on this device.</p>
         )}
 
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-xl bg-soft p-3">
-            <p className="font-bold text-navy">Before · {before.metrics.overall?.toFixed(1) ?? '—'}</p>
+          <div className="moggle-card-nested rounded-xl p-3">
+            <p className="font-bold text-[#F8FAFC]">Before · {before.metrics.overall?.toFixed(1) ?? '—'}</p>
             <p className="text-slateDark/60">{new Date(before.createdAt).toLocaleDateString()} · {before.confidence}% confidence</p>
           </div>
           <div className="rounded-xl bg-purpleTint p-3">
-            <p className="font-bold text-indigoDeep">After · {after.metrics.overall?.toFixed(1) ?? '—'}</p>
+            <p className="font-bold text-[#C4B5FD]">After · {after.metrics.overall?.toFixed(1) ?? '—'}</p>
             <p className="text-slateDark/60">{new Date(after.createdAt).toLocaleDateString()} · {after.confidence}% confidence</p>
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function ProgressScreen() {
 
       {/* Trend sparklines */}
       <section className="card space-y-4 p-5">
-        <h2 className="text-base font-bold text-navy">Trends across {scans.length} scan{scans.length === 1 ? '' : 's'}</h2>
+        <h2 className="text-base font-bold text-[#F8FAFC]">Trends across {scans.length} scan{scans.length === 1 ? '' : 's'}</h2>
         <Sparkline label="Overall" values={overallSeries} />
         {pillarIds.map((p) => (
           <Sparkline
@@ -118,7 +118,7 @@ function Sparkline({ label, values }: { label: string; values: number[] }) {
     <div>
       <div className="flex justify-between text-xs">
         <span className="font-semibold text-slateDark">{label}</span>
-        <span className="font-bold text-purple">{values[values.length - 1].toFixed(1)}</span>
+        <span className="font-bold text-[#A78BFA]">{values[values.length - 1].toFixed(1)}</span>
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} className="mt-1 h-11 w-full" preserveAspectRatio="none">
         <polyline points={pts} fill="none" stroke="#7C3AED" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />

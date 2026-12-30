@@ -1,5 +1,6 @@
 import type { FaceMetrics, Landmarks, Pose, QualityReport } from './engine/types';
 import type { SkinClarityResult } from './engine/skinHeuristics';
+import type { FullScoreReport } from './engine/scoreFace';
 import { saveScan } from './services/storage';
 
 export interface ScanResult {
@@ -15,6 +16,8 @@ export interface ScanResult {
   pose?: Pose | null;
   quality?: QualityReport | null;
   warnings?: string[];
+  /** Calibrated V2 report (thin adapter for minimal UI chips/warnings). */
+  report?: FullScoreReport;
 }
 
 export async function persistScan(result: ScanResult): Promise<void> {

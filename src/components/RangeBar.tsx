@@ -1,34 +1,31 @@
-/** Mini range bar showing where a raw metric sits relative to mu and sigma. */
+/** Mini range bar bound strictly to { rawValue, mu, sigmaNeg, sigmaPos }. */
 export default function RangeBar({
-  raw,
-  min,
-  max,
-  sigma,
+  rawValue,
+  mu,
+  sigmaNeg,
+  sigmaPos,
 }: {
-  raw: number;
-  min: number;
-  max: number;
-  sigma: number;
+  rawValue: number;
+  mu: number;
+  sigmaNeg: number;
+  sigmaPos: number;
 }) {
-  const mu = (min + max) / 2;
-  const span = Math.max(sigma * 3, (max - min) / 2, 1e-6);
-  const lo = mu - span;
-  const hi = mu + span;
+  const lo = mu - 3 * Math.max(1e-6, sigmaNeg);
+  const hi = mu + 3 * Math.max(1e-6, sigmaPos);
   const pct = (v: number) => Math.max(0, Math.min(100, ((v - lo) / (hi - lo)) * 100));
-  const bandStart = pct(min);
-  const bandWidth = Math.max(2, pct(max) - bandStart);
-  const marker = pct(raw);
+  const bandStart = pct(mu - sigmaNeg);
+  const bandWidth = Math.max(2, pct(mu + sigmaPos) - bandStart);
   return (
-    <div className="relative mt-2 h-2.5 w-full rounded-full bg-soft">
+    <div className="relative mt-2 h-2.5 w-full rounded-full bg-white/10">
       <div
-        className="absolute inset-y-0 rounded-full bg-purpleGlow/35"
+        className="moggle-bar-fill absolute inset-y-0 rounded-full bg-[#A78BFA]/35"
         style={{ left: `${bandStart}%`, width: `${bandWidth}%` }}
       />
-      <div className="absolute inset-y-0 left-1/2 w-px bg-purple" />
+      <div className="absolute inset-y-0 w-px bg-[#A78BFA]" style={{ left: `${pct(mu)}%` }} />
       <div
-        className="absolute -top-1 h-4.5 w-4.5 -translate-x-1/2 rounded-full border-2 border-white bg-purpleBright shadow"
-        style={{ left: `${marker}%`, height: '18px', width: '18px' }}
-        title={`Raw: ${raw.toFixed(3)}`}
+        className="moggle-range-marker absolute -top-1 h-[18px] w-[18px] rounded-full border-2 border-white bg-[#38BDF8]"
+        style={{ left: `${pct(rawValue)}%` }}
+        title={`Raw: ${rawValue.toFixed(3)}`}
       />
     </div>
   );

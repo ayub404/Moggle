@@ -4,6 +4,7 @@ import {
   type FaceLandmarker as FaceLandmarkerTask,
   type NormalizedLandmark,
 } from '@mediapipe/tasks-vision';
+import type { BlendshapeCategory } from './confidence';
 
 const WASM_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm';
 const MODEL_URL =
@@ -79,6 +80,7 @@ export interface DetectionResult {
   landmarks: NormalizedLandmark[];
   matrix: number[] | null;
   blendshapes: Record<string, number>;
+  blendshapeCategories: BlendshapeCategory[];
   faceCount: number;
 }
 
@@ -93,14 +95,17 @@ export async function detectImageDetailed(
   if (faceCount === 0) throw new Error('NO_FACE');
   if (faceCount > 1) throw new Error('MULTIPLE_FACES');
   const blendshapes: Record<string, number> = {};
+  const blendshapeCategories: BlendshapeCategory[] = [];
   for (const c of result.faceBlendshapes?.[0]?.categories ?? []) {
     blendshapes[c.categoryName] = c.score;
+    blendshapeCategories.push({ categoryName: c.categoryName, score: c.score });
   }
   console.log('[FaceMetric] Analysis complete');
   return {
     landmarks: result.faceLandmarks[0],
     matrix: result.facialTransformationMatrixes?.[0]?.data ?? null,
     blendshapes,
+    blendshapeCategories,
     faceCount,
   };
 }

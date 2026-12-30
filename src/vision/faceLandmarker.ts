@@ -41,6 +41,8 @@ export async function initFaceLandmarker(): Promise<void> {
         baseOptions: { modelAssetPath: attempt.modelAssetPath },
         runningMode: 'VIDEO',
         numFaces: 1,
+        outputFaceBlendshapes: true,
+        outputFacialTransformationMatrixes: true,
       });
       return;
     } catch (e) {

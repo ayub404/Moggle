@@ -198,7 +198,7 @@ export default function LandmarkOverlay({
       ref={canvasRef}
       width={maxWidth}
       height={maxHeight}
-      className="h-auto w-full rounded-xl border border-white/10"
+      className="h-auto w-full rounded-2xl border border-white/10"
     />
   );
 }

@@ -9,12 +9,12 @@ export default function PillarBars({ metrics }: { metrics: FaceMetrics }) {
         const avg = score ?? 0;
         return (
           <div key={id}>
-            <div className="flex justify-between text-xs font-semibold text-navy">
+            <div className="flex justify-between text-xs font-semibold text-[#F8FAFC]">
               <span>{PILLARS[id].label}</span>
-              <span className="text-purple">{score === null ? '—' : avg.toFixed(1)}</span>
+              <span className="text-[#A78BFA]">{score === null ? '—' : avg.toFixed(1)}</span>
             </div>
-            <div className="mt-1 h-2.5 w-full rounded-full bg-soft">
-              <div className="h-2.5 rounded-full bg-purpleBright transition-all" style={{ width: `${avg}%` }} />
+            <div className="mt-1 h-2.5 w-full rounded-full bg-white/10">
+              <div className="moggle-bar-fill h-2.5 rounded-full bg-purpleBright" style={{ width: `${avg}%` }} />
             </div>
           </div>
         );
