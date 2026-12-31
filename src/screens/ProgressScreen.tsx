@@ -75,7 +75,7 @@ export default function ProgressScreen({
         <div className="card p-6">
           <p className="text-sm font-semibold text-[#F8FAFC]">No scans yet</p>
           <p className="mt-1.5 text-sm leading-relaxed text-[#8B9BB4]">
-            Take your first scan to start tracking your scores and pillar trends over time. Everything stays on this device.
+            Take your first scan to start tracking progress. Everything stays on this device.
           </p>
           {onStartScan && (
             <button
@@ -126,28 +126,31 @@ export default function ProgressScreen({
       </div>
 
       {/* Top summary card */}
-      <section className="moggle-hero moggle-enter rounded-2xl p-5 text-white shadow-hero">
+      <section className="moggle-card moggle-enter rounded-2xl p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#C4B5FD]">Latest Score</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#8B9BB4]">Latest Score</p>
             <p className="moggle-score-gradient mt-1 text-4xl font-extrabold leading-none tabular-nums">
               {latestScore !== null ? latestScore.toFixed(1) : '—'}
             </p>
-            <p className="mt-1.5 text-[11px] text-white/60">{shortDate(latest.createdAt)} · out of 100</p>
+            <p className="mt-1.5 text-[11px] tabular-nums text-[#8B9BB4]">
+              {shortDate(latest.createdAt)} · out of 100
+            </p>
           </div>
           <span className={`rounded-full px-3 py-1.5 text-[11px] font-bold tabular-nums ${deltaTone}`}>
             {deltaLabel}
           </span>
         </div>
         <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs">
-          <span className="text-white/60">Change since first scan</span>
-          <span className="font-semibold tabular-nums text-white/85">
+          <span className="text-[#8B9BB4]">Change since first scan</span>
+          <span className="font-semibold tabular-nums text-[#CBD5E1]">
             {firstScore !== null ? firstScore.toFixed(1) : '—'} → {latestScore !== null ? latestScore.toFixed(1) : '—'}
           </span>
         </div>
-        <p className="mt-2 text-[11px] text-white/55">
-          Total scans: <strong className="font-semibold text-white/85">{scans.length}</strong>
-        </p>
+        <div className="mt-2 flex items-center justify-between text-xs">
+          <span className="text-[#8B9BB4]">Total Scans</span>
+          <span className="font-bold tabular-nums text-[#F8FAFC]">{scans.length}</span>
+        </div>
       </section>
 
       {/* Score trend chart */}
@@ -159,6 +162,11 @@ export default function ProgressScreen({
         <div className="mt-3">
           <TrendChart scans={scans} />
         </div>
+        {scans.length === 1 && (
+          <p className="mt-2 text-center text-[11px] text-[#8B9BB4]">
+            Baseline set — take another scan to see your trend.
+          </p>
+        )}
       </section>
 
       {/* Pillar change pills */}
@@ -167,22 +175,23 @@ export default function ProgressScreen({
           <h2 className="text-base font-bold text-[#F8FAFC]">Pillar changes</h2>
           <span className="text-[11px] text-[#8B9BB4]">{shortDate(before.createdAt)} → {shortDate(after.createdAt)}</span>
         </div>
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 grid grid-cols-2 gap-2">
           {pillarIds.map((id) => {
             const b = before.metrics.pillars[id];
             const a = after.metrics.pillars[id];
             const dRaw = b !== null && a !== null ? a - b : null;
             const d = dRaw !== null ? Math.round(dRaw * 10) / 10 : null;
+            const flat = d !== null && Math.abs(d) < 0.05;
+            const deltaText = d === null ? '—' : flat ? '0.0' : `${d > 0 ? '+' : ''}${d.toFixed(1)}`;
             return (
-              <div key={id} className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.03] px-3 py-2 text-xs">
-                <span className="font-semibold text-[#F8FAFC]">{PILLARS[id].label}</span>
-                <span className="flex items-center gap-3 tabular-nums">
-                  {b !== null && a !== null && (
-                    <span className="text-[11px] text-[#8B9BB4]">{b.toFixed(1)} → {a.toFixed(1)}</span>
-                  )}
-                  <span className={`min-w-[3rem] text-right font-bold ${d === null ? 'text-[#8B9BB4]' : d > 0.05 ? 'text-emerald' : d < -0.05 ? 'text-rose' : 'text-[#8B9BB4]'}`}>
-                    {d === null ? '—' : `${d > 0 ? '+' : ''}${d.toFixed(1)}`}
-                  </span>
+              <div
+                key={id}
+                className="moggle-card-nested flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs"
+                title={b !== null && a !== null ? `${b.toFixed(1)} → ${a.toFixed(1)}` : undefined}
+              >
+                <span className="truncate font-semibold text-[#F8FAFC]">{PILLARS[id].label}</span>
+                <span className={`shrink-0 font-bold tabular-nums ${d === null || flat ? 'text-[#8B9BB4]' : d > 0 ? 'text-emerald' : 'text-rose'}`}>
+                  {deltaText}
                 </span>
               </div>
             );

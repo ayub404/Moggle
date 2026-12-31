@@ -11,6 +11,11 @@ import { estimatePose } from '../engine/pose';
 import { analyzeFace } from '../engine/analyzeFace';
 import { newScanId, persistScan, type ScanResult } from '../scan';
 import { getMirrorTta } from '../services/preferences';
+import {
+  drawNormalizedFrame,
+  mapLandmarksToFrame,
+  platformPreMirrorsFrontCamera,
+} from '../vision/cameraFrame';
 import type { Landmarks } from '../engine/types';
 
 const VIEWFINDER_ASPECT = 3 / 4;
@@ -18,43 +23,20 @@ const MIN_LUM_SCORE = 0.5;
 const MIN_FOCUS_SCORE = 0.1;
 const MAX_FRONTAL_DEG = 15;
 
+/**
+ * Android WebView hands back a platform-mirrored front stream; cancel that
+ * mirror once in the shared frame pipeline so preview and saved photo both
+ * display the natural, non-mirrored orientation (no CSS flip, no double flip).
+ */
+const CANCEL_PLATFORM_MIRROR =
+  typeof navigator !== 'undefined' && platformPreMirrorsFrontCamera(navigator.userAgent);
+
 interface GateState {
   status: 'idle' | 'checking' | 'ready' | 'error';
   message: string;
 }
 
 type Phase = 'camera' | 'analyzing' | 'error';
-
-/** Crop the raw video frame to the exact visible object-cover portrait area (upright, never mirrored). */
-function cropToViewfinder(video: HTMLVideoElement, canvas: HTMLCanvasElement): boolean {
-  const vw = video.videoWidth;
-  const vh = video.videoHeight;
-  if (vw === 0 || vh === 0) return false;
-  let sx = 0;
-  let sy = 0;
-  let sw = vw;
-  let sh = vh;
-  const sourceAspect = vw / vh;
-  if (sourceAspect > VIEWFINDER_ASPECT) {
-    sw = vh * VIEWFINDER_ASPECT;
-    sx = (vw - sw) / 2;
-  } else {
-    sh = vw / VIEWFINDER_ASPECT;
-    sy = (vh - sh) / 2;
-  }
-  const w = Math.max(1, Math.round(sw));
-  const h = Math.max(1, Math.round(sh));
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-  }
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return false;
-  // Identity transform: captured bitmap is saved strictly un-mirrored, upright.
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
-  return true;
-}
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -137,10 +119,17 @@ export default function CaptureScreen({ onCapture, onClose }: { onCapture: (r: S
         if (!canvas) return;
         const loop = () => {
           if (cancelled) return;
-          if (video.readyState >= 2 && cropToViewfinder(video, canvas)) {
-            const det = detectForVideoFrame(video);
-            if (det && det.landmarks.length > 0) {
-              const lm = toLandmarkPoints(det.landmarks);
+          if (video.readyState >= 2) {
+            const crop = drawNormalizedFrame(video, canvas, VIEWFINDER_ASPECT, CANCEL_PLATFORM_MIRROR);
+            const det = crop ? detectForVideoFrame(video) : null;
+            if (crop && det && det.landmarks.length > 0) {
+              const lm = mapLandmarksToFrame(
+                toLandmarkPoints(det.landmarks),
+                video.videoWidth,
+                video.videoHeight,
+                crop,
+                CANCEL_PLATFORM_MIRROR,
+              );
               lmRef.current = lm;
               const imageData = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
               const quality = analyzeQuality(imageData, lm);
@@ -228,7 +217,10 @@ export default function CaptureScreen({ onCapture, onClose }: { onCapture: (r: S
   const capture = useCallback(async () => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
-    if (!canvas || !video || video.readyState < 2 || !cropToViewfinder(video, canvas)) {
+    const crop = canvas && video && video.readyState >= 2
+      ? drawNormalizedFrame(video, canvas, VIEWFINDER_ASPECT, CANCEL_PLATFORM_MIRROR)
+      : null;
+    if (!canvas || !crop) {
       stopCamera();
       setErrorMessage('Camera frame not available — please upload a front photo instead.');
       setPhase('error');
@@ -350,13 +342,18 @@ export default function CaptureScreen({ onCapture, onClose }: { onCapture: (r: S
         <span className="h-10 w-10" aria-hidden="true" />
       </div>
 
-      {/* Compact face-only viewfinder: fixed 3:4 portrait box, no animations, no transforms */}
+      {/* Compact face-only viewfinder: fixed 3:4 portrait, no animations, no CSS transforms */}
       <div className="relative my-5 aspect-[3/4] w-full max-w-[260px] overflow-hidden rounded-3xl border border-white/10 bg-[#0B1120] sm:max-w-[280px]">
         <video
           ref={videoRef}
           autoPlay
           playsInline
           muted
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+        />
+        {/* Single normalized frame: same non-mirrored pixels shown in preview and saved on capture */}
+        <canvas
+          ref={canvasRef}
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
         {/* Subtle static framing guide */}
@@ -402,7 +399,6 @@ export default function CaptureScreen({ onCapture, onClose }: { onCapture: (r: S
         </div>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
       </div>
-      <canvas ref={canvasRef} className="hidden" />
     </div>
   );
 }

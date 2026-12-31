@@ -105,34 +105,41 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound, onP
     } else if (result.status === 'no-releases') {
       onUpdateFound(null);
       setUpdateMessage('No releases published yet.');
+    } else if (result.status === 'rate-limited') {
+      setUpdateMessage('GitHub is limiting requests right now. Please try again later.');
     } else {
       setUpdateMessage('Could not check right now. Check your connection and try again.');
     }
   };
 
   const exportData = async () => {
-    const [scans, plan, today] = await Promise.all([
-      backend.scans.list(),
-      backend.routine.getPlan(),
-      getDayRecord(dateKey()),
-    ]);
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      profile: getProfile(),
-      preferences: loadPreferences(),
-      scans,
-      routinePlan: plan,
-      today,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'moggle-my-data.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    setUpdateMessage(null);
+    try {
+      const [scans, plan, today] = await Promise.all([
+        backend.scans.list(),
+        backend.routine.getPlan(),
+        getDayRecord(dateKey()),
+      ]);
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        profile: getProfile(),
+        preferences: loadPreferences(),
+        scans,
+        routinePlan: plan,
+        today,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'moggle-my-data.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setUpdateMessage('Could not export your data right now. Please try again.');
+    }
   };
 
   const deleteAll = async () => {
@@ -150,7 +157,7 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound, onP
 
   const meta = [
     profile.age !== null ? `Age ${profile.age}` : null,
-    profile.skinType ?? 'Skin type not set',
+    profile.skinType,
     profile.stylingPreset,
   ].filter(Boolean).join(' · ');
   const goalLabels = GOAL_OPTIONS.filter((g) => profile.goals.includes(g.id)).map((g) => g.label).join(', ');
@@ -169,7 +176,7 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound, onP
             {initialsOf(profile.name)}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-extrabold text-[#F8FAFC]">{profile.name.trim() || 'Your profile'}</p>
+            <p className="truncate text-lg font-extrabold text-[#F8FAFC]">{profile.name.trim() || 'Add your name'}</p>
             <p className="mt-0.5 truncate text-xs text-[#8B9BB4]">{meta}</p>
           </div>
           <button
@@ -186,8 +193,8 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound, onP
       <section className="moggle-hero relative overflow-hidden rounded-2xl p-5 text-white">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#C4B5FD]">Moggle Free</p>
-            <p className="mt-1 text-sm font-bold">Local Beta — All on-device features unlocked</p>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#C4B5FD]">Moggle Free — Local Beta</p>
+            <p className="mt-1 text-sm font-bold">All on-device features unlocked</p>
             <p className="mt-1 text-[11px] leading-relaxed text-white/65">
               No subscription or payment is connected. Everything runs locally on this device.
             </p>
@@ -197,7 +204,7 @@ export default function ProfileScreen({ onLogout, updateInfo, onUpdateFound, onP
             onClick={() => setSheet('plan')}
             className="moggle-btn-secondary shrink-0 px-3 py-1.5 text-[11px] font-semibold"
           >
-            Manage Plan
+            What&apos;s included
           </button>
         </div>
       </section>

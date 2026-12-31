@@ -2,12 +2,17 @@ import { useEffect, useState } from 'react';
 import type { ScanResult } from '../scan';
 import LandmarkOverlay, { type OverlayOptions } from '../components/LandmarkOverlay';
 import PillarBars from '../components/PillarBars';
-import RangeBar from '../components/RangeBar';
-import { buildDeepBreakdown, buildExecutiveSummary, buildProfileAwarePlan } from '../services/report';
+import AnalysisGrid from '../components/AnalysisGrid';
+import ColorAnalysisCard from '../components/ColorAnalysisCard';
+import RecommendationsCard from '../components/RecommendationsCard';
+import MetricCardGroup from '../components/MetricCardGroup';
+import { buildFeatureLabels } from '../engine/featureLabels';
+import { buildRecommendations } from '../engine/recommendations';
+import { buildExecutiveSummary, buildProfileAwarePlan, framingAdvice } from '../services/report';
+import { buildMetricCardGroups } from '../services/metricCards';
 import { savePlan, type RoutineItem } from '../services/routine';
 import type { UserProfile } from '../services/profile';
 import { renderShareCard } from '../services/shareCard';
-import { formatMetricValue, V2_KEY_BY_LEGACY_ID } from '../services/format';
 
 const GROUPS = ['Morning', 'Evening', 'Grooming & Hair Framing', 'Weekly Check-In'] as const;
 
@@ -54,7 +59,14 @@ export default function ResultsView({ scan, profile, onBack, onReset, onBreakdow
   const metrics = scan.metrics;
   const landmarks = scan.landmarks;
   const summary = buildExecutiveSummary(scan, profile);
-  const pillars = buildDeepBreakdown(scan, profile);
+  const groups = buildMetricCardGroups(scan);
+  const labels = buildFeatureLabels(scan.report?.rawMetrics);
+  const recommendations = buildRecommendations({ report: scan.report, labels, profile });
+  const colorInput = {
+    skinRaw: scan.report?.skinRaw ?? null,
+    lightingScore: scan.report?.quality.lightingScore ?? null,
+    confidence: scan.report?.confidence ?? null,
+  };
   const plan = buildProfileAwarePlan(scan, profile);
   const animatedOverall = useCountUp(metrics.overall ?? 0);
   const warningItems = Array.from(new Set([
@@ -173,7 +185,7 @@ export default function ResultsView({ scan, profile, onBack, onReset, onBreakdow
               </span>
             </div>
           </div>
-          <ScoreRing overall={metrics.overall} animatedOverall={animatedOverall} />
+          <ScoreRing overall={metrics.overall} />
         </div>
         {scan.pose && (
           <p className="mt-3 border-t border-white/10 pt-2.5 text-[11px] tabular-nums text-white/60">
@@ -182,9 +194,12 @@ export default function ResultsView({ scan, profile, onBack, onReset, onBreakdow
         )}
       </section>
 
+      {/* Six descriptive tiles from real on-device geometry metrics */}
+      <AnalysisGrid rawMetrics={scan.report?.rawMetrics} />
+
       {/* Photo + interactive canvas overlay (coordinate mapping untouched) */}
       {landmarks && landmarks.length > 0 && (
-        <section className="card moggle-enter moggle-delay-1 p-5">
+        <section className="card moggle-enter moggle-delay-2 p-5">
           <h2 className="mb-3 text-base font-bold text-[#F8FAFC]">Photo &amp; landmarks</h2>
           <div className="mb-3 inline-flex flex-wrap gap-1 rounded-full border border-white/10 bg-white/5 p-1">
             {([
@@ -235,7 +250,7 @@ export default function ResultsView({ scan, profile, onBack, onReset, onBreakdow
               <div key={s.id} className="mt-3">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <strong className="text-[#F8FAFC]">{s.label}</strong>
-                  <span className="font-semibold tabular-nums text-emerald">{s.score.toFixed(1)} / 100</span>
+                  <span className="font-semibold tabular-nums text-emerald">{s.score.toFixed(0)}</span>
                 </div>
                 <div className="mt-1 h-1.5 w-full rounded-full bg-white/10">
                   <div className="moggle-bar-fill h-full rounded-full bg-emerald" style={{ width: `${Math.max(0, Math.min(100, s.score))}%` }} />
@@ -254,7 +269,7 @@ export default function ResultsView({ scan, profile, onBack, onReset, onBreakdow
               <div key={f.id} className="mt-3">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <strong className="text-[#F8FAFC]">{f.label}</strong>
-                  <span className="font-semibold tabular-nums text-[#A78BFA]">{f.score.toFixed(1)} / 100</span>
+                  <span className="font-semibold tabular-nums text-[#A78BFA]">{f.score.toFixed(0)}</span>
                 </div>
                 <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[#8B9BB4]">
                   {f.kind === 'fixed' ? 'Natural structure' : 'Presentation factor'}
@@ -273,65 +288,24 @@ export default function ResultsView({ scan, profile, onBack, onReset, onBreakdow
         </div>
       </section>
 
-      {/* Expanded 4-Pillar Deep Breakdown */}
-      {pillars.map((p, idx) => (
-        <section key={p.key} className={`card moggle-enter ${idx === 0 ? 'moggle-delay-2' : 'moggle-delay-3'} space-y-4 p-5`}>
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#F8FAFC]">{p.title}</h2>
-            <span className="pill bg-purpleTint tabular-nums text-[#A78BFA]">
-              {p.pillarScore !== null ? `${p.pillarScore.toFixed(1)} / 100` : '—'}
-            </span>
-          </div>
-          {p.entries.length === 0 && <p className="text-xs text-[#8B9BB4]">No scored sub-metrics available for this pillar.</p>}
-          {p.entries.map((e) => {
-            const v2 = scan.report && Object.values(scan.report.pillars).flatMap((pl) => pl.metrics)
-              .find((m) => m.key === V2_KEY_BY_LEGACY_ID[e.id]);
-            const formattedRaw = formatMetricValue(
-              e.raw,
-              V2_KEY_BY_LEGACY_ID[e.id] ?? e.id,
-              v2?.unit,
-            );
-            return (
-              <div key={e.id} className="moggle-card-nested rounded-xl border p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-[#F8FAFC]">{e.label}</p>
-                  <span className={`pill tabular-nums ${e.score >= 75 ? 'bg-emerald/15 text-emerald' : e.score >= 50 ? 'bg-amber/15 text-amber' : 'bg-rose/15 text-rose'}`}>
-                    {e.score.toFixed(1)} / 100
-                  </span>
-                </div>
-                {v2 ? (
-                  <RangeBar
-                    rawValue={v2.rawValue}
-                    mu={v2.mu}
-                    sigmaNeg={v2.sigmaNeg}
-                    sigmaPos={v2.sigmaPos}
-                    metricKey={v2.key}
-                    unit={v2.unit}
-                    lowerIsBetter={v2.lowerIsBetter}
-                  />
-                ) : (
-                  <p className="mt-1 text-xs text-[#8B9BB4]">
-                    Your result:{' '}
-                    <strong className="font-semibold text-[#F8FAFC]">{formattedRaw}</strong>
-                  </p>
-                )}
-                <p className="mt-3 text-xs leading-relaxed text-[#CBD5E1]">{e.deepExplanation}</p>
-                <p className="mt-2 text-xs leading-relaxed text-[#C4B5FD]/80">{e.context}</p>
-                <details className="mt-2.5">
-                  <summary className="cursor-pointer text-[11px] font-semibold text-[#A78BFA]">Technical details</summary>
-                  <div className="mt-1.5 space-y-1 text-[11px] text-[#8B9BB4]">
-                    <p><strong className="text-[#CBD5E1]">Formula:</strong> {e.formula}</p>
-                    <p><strong className="text-[#CBD5E1]">Source:</strong> {e.source}</p>
-                  </div>
-                </details>
-              </div>
-            );
-          })}
-        </section>
+      {/* Compact 5-Pillar Metric Breakdown (tap any card for detail) */}
+      {groups.map((group, idx) => (
+        <MetricCardGroup
+          key={group.key}
+          group={group}
+          className={`moggle-enter ${idx === 0 ? 'moggle-delay-2' : 'moggle-delay-3'}`}
+        />
       ))}
 
-      {/* Skin Presentation Card */}
-      {scan.skin && <SkinCard scan={scan} />}
+      {/* One concise framing note for the whole report */}
+      <section className="card moggle-enter p-5">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-[#A78BFA]">Framing &amp; presentation</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-[#CBD5E1]">{framingAdvice(profile)}</p>
+      </section>
+
+      {/* On-device color estimate + explainable next steps */}
+      <ColorAnalysisCard input={colorInput} />
+      <RecommendationsCard items={recommendations} />
 
       {/* Scan Confidence / quality breakdown */}
       {(scan.report?.quality || scan.quality) && (
@@ -395,56 +369,7 @@ export default function ResultsView({ scan, profile, onBack, onReset, onBreakdow
   );
 }
 
-function SkinCard({ scan }: { scan: ScanResult }) {
-  const skinRaw = scan.report?.skinRaw;
-  const rows: Array<{ key: string; label: string; value: string; score: number | null }> = [];
-  if (skinRaw) {
-    const skinMetrics = scan.report?.pillars.skin.metrics ?? [];
-    const add = (key: string, label: string) => {
-      const raw = (skinRaw as unknown as Record<string, number>)[key];
-      if (!Number.isFinite(raw)) return;
-      const m = skinMetrics.find((x) => x.key === key);
-      rows.push({ key, label, value: formatMetricValue(raw, key, m?.unit), score: m ? m.score : null });
-    };
-    add('texture', 'Surface smoothness');
-    add('blemishes', 'Clarity');
-    add('unevenness', 'Tone evenness');
-    add('underEye', 'Under-eye brightness');
-  }
-  if (rows.length === 0 && scan.skin) {
-    const variation = Math.abs(scan.skin.sigmaA) + Math.abs(scan.skin.sigmaB);
-    rows.push(
-      { key: 'evenness', label: 'Tone evenness', value: `${scan.skin.evennessScore.toFixed(0)}%`, score: scan.skin.evennessScore },
-      { key: 'variation', label: 'Redness & tone variation', value: variation < 0.15 ? 'Balanced' : variation < 0.35 ? 'Slight variation' : 'More variation', score: Math.max(0, Math.min(100, 100 - variation * 150)) },
-      { key: 'shine', label: 'Surface shine', value: `${(scan.skin.specularFraction * 100).toFixed(0)}%`, score: 100 - Math.min(100, scan.skin.specularFraction * 100) },
-      { key: 'undereye', label: 'Under-eye shadow', value: Math.abs(scan.skin.undereyeDarkness) < 0.3 ? 'Balanced' : Math.abs(scan.skin.undereyeDarkness) < 0.6 ? 'Slight shadow' : 'More shadow', score: Math.max(0, Math.min(100, 100 - Math.abs(scan.skin.undereyeDarkness) * 100)) },
-    );
-  }
-  if (rows.length === 0) return null;
-  return (
-    <section className="card moggle-enter space-y-3 p-5">
-      <div>
-        <h2 className="text-base font-bold text-[#F8FAFC]">Skin presentation</h2>
-        <p className="mt-0.5 text-xs text-[#8B9BB4]">Lighting-sensitive estimate — not medical or dermatological advice.</p>
-      </div>
-      {rows.map((r) => (
-        <div key={r.key}>
-          <div className="flex justify-between gap-2 text-xs">
-            <span className="font-semibold text-[#CBD5E1]">{r.label}</span>
-            <span className="font-bold text-[#A78BFA]">{r.value}</span>
-          </div>
-          {r.score !== null && (
-            <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-              <div className="moggle-bar-fill h-full rounded-full bg-purpleGlow" style={{ width: `${Math.max(0, Math.min(100, r.score))}%` }} />
-            </div>
-          )}
-        </div>
-      ))}
-    </section>
-  );
-}
-
-function ScoreRing({ overall, animatedOverall }: { overall: number | null; animatedOverall: number }) {
+function ScoreRing({ overall }: { overall: number | null }) {
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
   const target = overall !== null ? Math.max(0, Math.min(100, overall)) : 0;
@@ -489,10 +414,8 @@ function ScoreRing({ overall, animatedOverall }: { overall: number | null; anima
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-2xl font-extrabold leading-none tabular-nums text-white">
-          {overall !== null ? animatedOverall.toFixed(1) : '—'}
-        </span>
-        <span className="mt-1 text-[10px] font-semibold tabular-nums text-white/60">/ 100</span>
+        <span className="text-[10px] font-bold uppercase tracking-widest text-white/60">of</span>
+        <span className="mt-0.5 text-lg font-bold tabular-nums text-white/85">100</span>
       </div>
     </div>
   );

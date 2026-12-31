@@ -162,7 +162,7 @@ export default function App() {
           />
         )}
         {screen === 'breakdown' && scan && (
-          <BreakdownScreen metrics={scan.metrics} onBack={() => setScreen('rating')} />
+          <BreakdownScreen scan={scan} profile={profile} onBack={() => setScreen('rating')} />
         )}
         {screen === 'routine' && (
           <RoutineScreen

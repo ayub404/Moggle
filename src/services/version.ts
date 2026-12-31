@@ -13,6 +13,7 @@ export type UpdateCheckResult =
   | { status: 'update'; info: VersionInfo }
   | { status: 'latest'; version: string }
   | { status: 'no-releases' }
+  | { status: 'rate-limited' }
   | { status: 'offline' };
 
 const RELEASE_API_URL = 'https://api.github.com/repos/ayub404/Moggle/releases/latest';
@@ -42,6 +43,7 @@ export async function checkUpdateStatus(currentVersion: string): Promise<UpdateC
     });
     clearTimeout(timer);
     if (res.status === 404) return { status: 'no-releases' };
+    if (res.status === 403 || res.status === 429) return { status: 'rate-limited' };
     if (!res.ok) return { status: 'offline' };
     const data = (await res.json()) as {
       tag_name?: string;

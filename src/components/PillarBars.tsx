@@ -12,7 +12,7 @@ export default function PillarBars({ metrics }: { metrics: FaceMetrics }) {
             <div className="flex justify-between text-xs font-semibold text-[#F8FAFC]">
               <span>{PILLARS[id].label}</span>
               <span className="tabular-nums text-[#A78BFA]">
-                {score === null ? '—' : `${avg.toFixed(1)} / 100`}
+                {score === null ? '—' : Math.round(avg)}
               </span>
             </div>
             <div className="mt-1 h-2.5 w-full overflow-hidden rounded-full bg-white/10">

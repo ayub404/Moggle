@@ -3,7 +3,7 @@ import type { FaceMetrics, MetricId, PillarId, Unit } from '../engine/types';
 import type { ScanResult } from '../scan';
 import type { RoutineItem, RoutinePlan } from './routine';
 import { isMinor, type UserProfile } from './profile';
-import { describeMetric, humanMetricLabel, V2_KEY_BY_LEGACY_ID } from './format';
+import { describeMetric, humanMetricLabel, humanMetricMeaning, V2_KEY_BY_LEGACY_ID } from './format';
 
 export interface ScoredMetric {
   id: MetricId;
@@ -20,13 +20,12 @@ export interface ScoredMetric {
   explanation: string;
   source: string;
   pillar: PillarId;
+  confidence: 'high' | 'low' | 'unavailable';
 }
 
 export interface BreakdownEntry extends ScoredMetric {
   /** 1-2 plain-language sentences grounded in the measurement. */
   deepExplanation: string;
-  /** Practical grooming / hair / lighting context tailored to profile. */
-  context: string;
 }
 
 export interface SummaryPoint {
@@ -88,6 +87,7 @@ export function getScoredMetrics(metrics: FaceMetrics): ScoredMetric[] {
       explanation: r.explanation,
       source: r.source,
       pillar: METRIC_PILLAR[id],
+      confidence: r.confidence,
     });
   }
   return out;
@@ -97,36 +97,27 @@ function tone(minor: boolean, neutral: string, gentle: string): string {
   return minor ? gentle : neutral;
 }
 
-function contextFor(id: MetricId, profile: UserProfile): string {
-  const minor = isMinor(profile);
+/** One concise framing note for the whole report — never repeated per metric. */
+export function framingAdvice(profile: UserProfile): string {
   const preset = profile.stylingPreset;
-  const presetTip =
+  const framing =
     preset === 'Masculine'
-      ? 'For a masculine framing preset, keep side hair slightly shorter above the ears so the jaw and cheek line stay visible.'
+      ? 'Keep side hair slightly shorter above the ears so your jaw and cheek line stay visible.'
       : preset === 'Feminine'
-        ? 'For a feminine framing preset, softer layers around the cheekbones and brows can complement this proportion.'
-        : 'A balanced, untucked style that keeps the face outline visible works well for a neutral framing preset.';
-
-  if (id === 'fwr' || id === 'lowerThirdRatio' || id === 'bigonialBizygomatic' || id === 'chinPhiltrumRatio') {
-    return `${presetTip} ${tone(minor, 'Hair framing and posture are the realistic presentation levers here; bone proportions themselves are fixed.', 'These natural proportions are part of you — focus on comfortable posture and framing rather than trying to change your face.')}`;
-  }
-  if (id === 'ear' || id === 'canthalTilt') {
-    return `Eye openness varies with expression, sleep, and lighting. ${tone(minor, 'Rest, hydration, and a well-lit, relaxed capture give the steadiest reading.', 'A good night of sleep and a relaxed, well-lit photo are the best ways to support a clear reading.')}`;
-  }
-  if (id === 'eyebrowTilt' || id === 'ipdWidthRatio') {
-    return `${presetTip} ${tone(minor, 'Grooming shapes how the brow line reads without changing the underlying bone structure.', 'Gentle brow grooming is optional and should feel comfortable — your natural shape is fine.')}`;
-  }
-  if (profile.skinType) {
-    return `With your ${profile.skinType.toLowerCase()} skin type noted, prefer gentle, non-irritating skincare and even lighting when comparing scans.`;
-  }
-  return 'Even, diffuse front lighting and a steady camera distance make repeat scans easier to compare honestly.';
+        ? 'Soft layers around the cheekbones and brows can complement your natural proportions.'
+        : 'A balanced, untucked style that keeps your face outline visible frames your proportions well.';
+  const skin = profile.skinType
+    ? ` For your ${profile.skinType.toLowerCase()} skin type, keep skincare gentle and lighting even when comparing scans.`
+    : ' Use even, diffuse front light and a steady camera distance for comparable scans.';
+  return framing + skin;
 }
 
 function deepExplanationFor(m: ScoredMetric): string {
-  return describeMetric(V2_KEY_BY_LEGACY_ID[m.id] ?? m.id, m.score);
+  const canonical = V2_KEY_BY_LEGACY_ID[m.id] ?? m.id;
+  return humanMetricMeaning(canonical);
 }
 
-export function buildDeepBreakdown(scan: ScanResult, profile: UserProfile): DeepPillar[] {
+export function buildDeepBreakdown(scan: ScanResult): DeepPillar[] {
   const scored = getScoredMetrics(scan.metrics);
   return DISPLAY_PILLARS.map((def) => {
     const entries: BreakdownEntry[] = scored
@@ -135,7 +126,6 @@ export function buildDeepBreakdown(scan: ScanResult, profile: UserProfile): Deep
       .map((m) => ({
         ...m,
         deepExplanation: deepExplanationFor(m),
-        context: contextFor(m.id, profile),
       }));
     const avg = entries.length > 0
       ? entries.reduce((s, e) => s + (e.score ?? 0), 0) / entries.length
@@ -225,7 +215,15 @@ export function buildProfileAwarePlan(scan: ScanResult, profile: UserProfile): R
         : `${PILLARS[lowestPillar].label} focus: keep framing neat and visible`,
       group: 'Grooming & Hair Framing',
     },
-    { id: 'groom-preset', label: contextFor(scored[0]?.id ?? 'fwr', profile), group: 'Grooming & Hair Framing' },
+    {
+      id: 'groom-frame-tip',
+      label: profile.stylingPreset === 'Neutral'
+        ? 'Keep hair framing neat so your face outline stays visible'
+        : profile.stylingPreset === 'Masculine'
+          ? 'Keep side hair neat above the ears so your jaw and cheek line stay visible'
+          : 'Use soft layers around the cheekbones and brows to frame your features',
+      group: 'Grooming & Hair Framing',
+    },
     { id: 'weekly-scan', label: 'Weekly rescan under similar lighting and distance to compare your progress honestly', group: 'Weekly Check-In' },
     { id: 'weekly-review', label: 'Review your progress trend and adjust only presentation habits', group: 'Weekly Check-In' },
   ];

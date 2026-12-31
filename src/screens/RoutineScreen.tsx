@@ -59,8 +59,10 @@ export default function RoutineScreen({
     }
   };
 
-  const completedToday = Object.values(today.done).filter(Boolean).length;
   const totalToday = plan?.items.length ?? 0;
+  const completedToday = plan
+    ? plan.items.filter((i) => !!today.done[i.id]).length
+    : 0;
 
   return (
     <div className="space-y-5 pt-2 pb-28">

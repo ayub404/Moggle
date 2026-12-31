@@ -75,12 +75,6 @@ export function formatMetricValue(value: number | null | undefined, key?: string
   return value.toFixed(2);
 }
 
-/** Short plain-English target hint shown next to a result. */
-export function metricTargetHint(key?: string, lowerIsBetter?: boolean): string {
-  if (lowerIsBetter || (key && LOWER_IS_BETTER_KEYS.has(key))) return 'Lower is better';
-  return 'Typical range shaded';
-}
-
 interface MetricCopy {
   label: string;
   meaning: string;
@@ -265,4 +259,97 @@ export function describeMetric(key: string, score?: number | null): string {
   if (score >= 70) return `${meaning} In this scan it reads as one of your stronger features.`;
   if (score >= 45) return `${meaning} In this scan it sits in a balanced range.`;
   return `${meaning} In this scan it is an area where lighting, expression, or grooming can make the biggest visible difference.`;
+}
+
+/** Visual score band shared by compact metric cards and bars. */
+export type ScoreTone = 'strong' | 'balanced' | 'below' | 'low' | 'neutral';
+
+export function scoreTone(score: number | null | undefined): ScoreTone {
+  if (score === null || score === undefined || !Number.isFinite(score)) return 'neutral';
+  if (score >= 75) return 'strong';
+  if (score >= 50) return 'balanced';
+  if (score >= 35) return 'below';
+  return 'low';
+}
+
+const TONE_TEXT: Record<ScoreTone, string> = {
+  strong: 'text-[#34D399]',
+  balanced: 'text-[#A78BFA]',
+  below: 'text-[#FBBF24]',
+  low: 'text-[#FB7185]',
+  neutral: 'text-[#8B9BB4]',
+};
+
+const TONE_BAR: Record<ScoreTone, string> = {
+  strong: 'bg-[#34D399]',
+  balanced: 'bg-gradient-to-r from-[#7C3AED] to-[#38BDF8]',
+  below: 'bg-[#FBBF24]',
+  low: 'bg-[#FB7185]',
+  neutral: 'bg-[#38BDF8]/40',
+};
+
+export const toneTextClass = (tone: ScoreTone) => TONE_TEXT[tone];
+export const toneBarClass = (tone: ScoreTone) => TONE_BAR[tone];
+
+type TakeawayByBand = [string, string, string];
+
+/** Ultra-short, unique takeaway per metric: [strong, balanced, lower]. 6-10 words. */
+const SHORT_TAKEAWAYS: Record<string, TakeawayByBand> = {
+  canthal_tilt: ['Gentle upward eye-corner lift', 'Level eye-corner angle', 'Downward eye-corner angle'],
+  eye_aspect_ratio: ['Open, alert eye shape', 'Balanced eye openness', 'Narrower opening in this photo'],
+  eye_spacing_esr: ['Evenly spaced eyes', 'Balanced eye spacing', 'Wide-set or close-set spacing'],
+  ipd_to_bizygomatic: ['Balanced eye-to-face width', 'Even eye-to-face proportion', 'Distinct eye-to-face width ratio'],
+  eye_symmetry: ['Both eyes sit evenly', 'Slight natural eye variation', 'Noticeable eye level difference'],
+  bigonial_to_bizygomatic: ['Strong jaw-to-cheek proportion', 'Balanced jaw-to-cheek width', 'Narrower jaw relative to cheekbones'],
+  chin_to_philtrum: ['Balanced chin-to-philtrum length', 'Even chin and philtrum balance', 'Longer chin relative to philtrum'],
+  mouth_to_nose_width: ['Balanced mouth-to-nose width', 'Even lower-face proportions', 'Distinct mouth-to-nose proportion'],
+  lower_to_middle_third: ['Balanced lower third', 'Even facial thirds', 'Longer or shorter lower third'],
+  jaw_taper_angle: ['Clean jawline taper', 'Natural jawline angle', 'Softer jawline angle'],
+  midface_ratio: ['Compact, balanced midface', 'Even midface proportion', 'Longer midface proportion'],
+  fwhr: ['Balanced face width ratio', 'Even width-to-height ratio', 'Distinct width-to-height ratio'],
+  facial_index: ['Balanced face length and width', 'Neutral face silhouette', 'Longer or wider face silhouette'],
+  nose_to_intercanthal: ['Balanced nose and eye spacing', 'Even center-face proportions', 'Distinct nose-to-eye proportion'],
+  lip_ratio: ['Balanced upper and lower lips', 'Natural lip fullness balance', 'Distinct upper-lower lip balance'],
+  structural_symmetry: ['Closely matched left and right', 'Small natural asymmetry', 'More left-right structural variance'],
+  soft_tissue_symmetry: ['Even cheeks and mouth balance', 'Slight soft-tissue variation', 'Noticeable soft-tissue variation'],
+  midline_collinearity: ['Center features align cleanly', 'Slight center-line drift', 'More center-line offset'],
+  eyeHeightDelta: ['Level eye heights', 'Slight eye height difference', 'Noticeable eye height difference'],
+  thirdsBalance: ['Even upper and mid thirds', 'Slight thirds variation', 'More upper-mid thirds variation'],
+  texture: ['Smooth surface in this light', 'Moderate surface texture', 'More visible surface texture'],
+  blemishes: ['Clear skin in this light', 'Minor visible spots', 'More visible spots'],
+  unevenness: ['Even skin tone', 'Slight tone variation', 'More noticeable tone variation'],
+  underEye: ['Bright, rested under-eye area', 'Mild under-eye shadow', 'More under-eye shadow'],
+};
+
+/** Collapsed-card takeaway line — never a paragraph, never a score verdict. */
+export function shortMetricTakeaway(key: string, score?: number | null): string {
+  const canonical = V2_KEY_BY_LEGACY_ID[key as MetricId] ?? key;
+  const band = SHORT_TAKEAWAYS[canonical];
+  if (!band) return 'Neutral proportion reading';
+  if (score === null || score === undefined || !Number.isFinite(score)) return 'Descriptive reading';
+  if (score >= 75) return band[0];
+  if (score >= 50) return band[1];
+  return band[2];
+}
+
+/**
+ * One honest, metric-specific tip for the expandable detail drawer.
+ * Returns null when no actionable advice genuinely applies (fixed bone proportions).
+ */
+export function metricSpecificTip(key: string, score?: number | null): string | null {
+  const canonical = V2_KEY_BY_LEGACY_ID[key as MetricId] ?? key;
+  if (score === null || score === undefined || !Number.isFinite(score)) return null;
+  if (score >= 75) return null;
+  const byKey: Record<string, string> = {
+    eye_aspect_ratio: 'A relaxed expression and even front lighting give a steadier eye-openness reading.',
+    structural_symmetry: 'Level your head and relax your expression; small left-right differences are normal.',
+    soft_tissue_symmetry: 'Sleep and expression shift soft-tissue balance from photo to photo.',
+    midline_collinearity: 'Keep your head level and camera straight on to reduce apparent midline drift.',
+    eyeHeightDelta: 'A level head and relaxed brows reduce apparent eye-height differences.',
+    texture: 'Diffuse front light and a steady focus give the clearest texture reading.',
+    blemishes: 'Even, soft lighting reduces harsh shadows that read as spots.',
+    unevenness: 'Compare scans in the same light; tone readings shift easily with color temperature.',
+    underEye: 'Consistent sleep and gentle front lighting support a brighter under-eye reading.',
+  };
+  return byKey[canonical] ?? null;
 }

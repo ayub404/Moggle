@@ -6,6 +6,9 @@ export interface SkinLabMetrics {
   cheekLightMean: number; // 0..100 L* (informational only — never used to penalize deep skin tones)
   sideLightDelta: number; // |L_left - L_right| / max(L_left, L_right, 1) strictly on cheek skin
   validPixelCount: number;
+  /** Informational mean CIELAB a* and b* over cheek+forehead skin; never used in scoring. */
+  cheekA?: number;
+  cheekB?: number;
 }
 
 // Landmark 118 intentionally excluded from CHEEK_IDX so cheek and under-eye are strictly disjoint
@@ -118,6 +121,13 @@ export function medianOf(arr: number[]): number {
   return s.length & 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
+export function meanOf(arr: number[]): number {
+  if (arr.length === 0) return 0;
+  let sum = 0;
+  for (const v of arr) sum += v;
+  return sum / arr.length;
+}
+
 export function stdOf(arr: number[]): number {
   if (arr.length < 2) return 0;
   let sum = 0;
@@ -213,6 +223,8 @@ export function computeSkinMetricsFromLabArrays(
     cheekLightMean: cheekMed,
     sideLightDelta,
     validPixelCount: skinTotal,
+    cheekA: meanOf(smoothAVals),
+    cheekB: meanOf(smoothBVals),
   };
 }
 

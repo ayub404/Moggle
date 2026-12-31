@@ -1,13 +1,22 @@
-import { useState } from 'react';
-import { METRICS } from '../engine/config';
-import type { FaceMetrics, MetricId } from '../engine/types';
-import MetricAccordion from '../components/MetricAccordion';
+import type { ScanResult } from '../scan';
+import type { UserProfile } from '../services/profile';
+import { buildMetricCardGroups } from '../services/metricCards';
+import { framingAdvice } from '../services/report';
+import MetricCardGroup from '../components/MetricCardGroup';
 
-export default function BreakdownScreen({ metrics, onBack }: { metrics: FaceMetrics; onBack?: () => void }) {
-  const [openId, setOpenId] = useState<MetricId | null>(null);
-  const total = Object.keys(metrics.results).length;
-  const available = Object.values(metrics.results).filter((r) => r.raw !== null).length;
-  const pct = total > 0 ? Math.round((available / total) * 100) : 0;
+export default function BreakdownScreen({ scan, profile, onBack }: {
+  scan: ScanResult;
+  profile: UserProfile;
+  onBack?: () => void;
+}) {
+  const groups = buildMetricCardGroups(scan);
+  const total = groups.reduce((n, g) => n + g.cards.length, 0);
+  const measured = groups.reduce(
+    (n, g) => n + g.cards.filter((c) => c.rawFormatted !== '—').length,
+    0,
+  );
+  const pct = total > 0 ? Math.round((measured / total) * 100) : 0;
+
   return (
     <div className="space-y-4 pt-2 pb-28">
       <div className="flex items-center justify-between gap-3">
@@ -29,19 +38,21 @@ export default function BreakdownScreen({ metrics, onBack }: { metrics: FaceMetr
         <span className="pill bg-purpleTint tabular-nums text-[#A78BFA]">{pct}% measured</span>
       </div>
       <p className="text-xs leading-relaxed text-[#8B9BB4]">
-        Plain-English explanations of each measurement. Tap a card for details.
+        Tap any card for what it means, your value, and one honest takeaway.
       </p>
-      <div className="space-y-3">
-        {(Object.keys(METRICS) as MetricId[]).map((id) => (
-          <MetricAccordion
-            key={id}
-            metric={id}
-            result={metrics.results[id]}
-            open={openId === id}
-            onToggle={() => setOpenId(openId === id ? null : id)}
-          />
-        ))}
-      </div>
+
+      {groups.map((group, idx) => (
+        <MetricCardGroup
+          key={group.key}
+          group={group}
+          className={`moggle-enter ${idx === 0 ? 'moggle-delay-1' : 'moggle-delay-2'}`}
+        />
+      ))}
+
+      <section className="card p-5">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-[#A78BFA]">Framing &amp; presentation</p>
+        <p className="mt-1.5 text-xs leading-relaxed text-[#CBD5E1]">{framingAdvice(profile)}</p>
+      </section>
     </div>
   );
 }
